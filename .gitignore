@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Datos descargados: nunca van al repositorio
+WIKIPEDIA_*/
+*.zim
+*.zim.part
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
