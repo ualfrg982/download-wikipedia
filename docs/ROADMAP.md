@@ -15,23 +15,37 @@ Marca `[x]` al completar. Criterios de aceptación entre paréntesis.
       `download-wikipedia info --lang es --flavor mini` funcionan contra `download.kiwix.org`.
       Confirmado el patrón `wikipedia_en-simple_all_<variante>_AAAA-MM.zim`; el alias de idioma se
       corrigió. El 17-12-2026 el catálogo mostró `simple` 2026-09 (mini 0,5 GB; nopic 1,0 GB) y
-      `es` 2026-10 (mini 3,8 GB). La existencia de sumas publicadas para la edición no quedó
-      confirmada; la descarga interrumpida no llegó a la fase de verificación.
-- [ ] Descargar una edición pequeña (`--lang simple --flavor mini`) y abrirla con `serve`.
+      `es` 2026-10 (mini 3,8 GB). La descarga `simple mini` 2026-09 se completó y el manifiesto
+      confirma SHA-256; no se verificó la disponibilidad de sumas para las otras ediciones.
+- [x] Descargar una edición pequeña (`--lang simple --flavor mini`) y abrirla con `serve`.
       (Portada, un artículo, CSS aplicado, enlaces internos, búsqueda por título y de texto.)
-- [ ] Probar un artículo con plantillas/infobox y uno con fórmulas. Anotar qué falta sin imágenes.
+      Validación HTTP completada con la edición 2026-09: portada y artículos responden, las hojas
+      CSS y enlaces internos relativos se sirven, las redirecciones funcionan y hay resultados de
+      título y texto. El usuario confirmó en navegador que estilos, enlaces y búsqueda funcionan.
+- [x] Probar un artículo con plantillas/infobox y uno con fórmulas. Anotar qué falta sin imágenes.
+      En `Earth` se encontró el infobox; `Euler's_formula` incluye MathML y SVG de fórmula que el
+      servidor entrega correctamente. Las fotografías del artículo se sustituyen por marcadores
+      SVG; no se hizo una revisión visual en navegador.
 - [ ] Probar `nopic` de un idioma mediano. Medir RAM, tiempo de arranque y latencia de búsqueda.
-- [ ] Interrumpir una descarga con Ctrl+C y reanudarla.
-- [ ] Probarlo todo en WSL (datos en `~/`, y comparar con `/mnt/c`).
+      `es nopic` 2026-10 pesa 12,4 GB; no se descargó por el tiempo estimado con la conexión actual.
+      Medición preliminar de `simple mini` disponible en `WORKLOG.md`; no sustituye esta prueba.
+- [x] Interrumpir una descarga con Ctrl+C y reanudarla.
+      El parcial de `simple mini` se conservó tras Ctrl+C y se completó después con el mismo
+      comando; el manifiesto confirma la verificación SHA-256.
+- [x] Probar el visor en WSL con datos en `~/` y comparar con `/mnt/c`.
+      El ZIM `simple mini` se sirvió desde ambas rutas; portada y búsqueda respondieron HTTP 200.
+      Ver tiempos y memoria comparativos en `WORKLOG.md`.
 
 Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 
 ## Fase 3 — Pulido del visor
 
-- [ ] Resaltar en el visor si un enlace externo requiere conexión.
-- [ ] Página de portada con artículos aleatorios / cuadro de búsqueda grande.
-- [ ] Paginación de resultados de búsqueda.
-- [ ] Opción `--open` para abrir el navegador (cuidado con WSL).
+- [x] Resaltar en el visor si un enlace externo requiere conexión.
+- [x] Página de portada con artículos aleatorios / cuadro de búsqueda grande.
+- [x] Paginación de resultados de búsqueda.
+- [x] Opción `serve --open` para abrir el navegador (Explorer en WSL si está disponible).
+- [x] Botón de información con la fecha de la copia y botón para abrir la página actual en Wikipedia.
+      El ZIM no conserva la fecha individual de revisión; el visor lo aclara y muestra la fecha del archivo.
 
 ## Fase 4 — Modo `crawl` (opcional)
 

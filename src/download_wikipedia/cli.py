@@ -111,7 +111,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from .server import serve_forever
 
     try:
-        serve_forever(zim_path, args.host, args.port)
+        serve_forever(zim_path, args.host, args.port, open_browser=args.open)
     except (RuntimeError, OSError) as e:
         return _err(str(e))
     return 0
@@ -182,6 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path", help="carpeta WIKIPEDIA_XX o archivo .zim")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8080)
+    s.add_argument("--open", action="store_true", help="abrir el visor en una pestaña del navegador")
     s.set_defaults(func=cmd_serve)
 
     i = sub.add_parser("info", help="ver edición y tamaño disponibles para un idioma")

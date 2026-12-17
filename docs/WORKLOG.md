@@ -31,3 +31,88 @@ download-wikipedia download --lang simple --flavor mini \
 
 La descarga retoma el archivo `.part`. Al terminar, continúa con las pruebas manuales de la fase 2
 de [`ROADMAP.md`](ROADMAP.md).
+
+## 17 de diciembre de 2026 — Validación HTTP del ZIM real
+
+- Se reanudó y completó `/tmp/download-wikipedia-validation/WIKIPEDIA_SIMPLE/` con
+  `wikipedia_en-simple_all_mini_2026-09.zim` (530.482.005 bytes). El manifiesto indica
+  `sha256_verified: true`; `download-wikipedia doctor` también pasó.
+- `libzim` abre el archivo: título `Wikipedia in simple English`, edición `2026-09`, entrada
+  principal `Wikipedia:Offline` e índice de texto completo disponible.
+- Con el servidor ligado temporalmente a `127.0.0.1`, `/`, `/home`, `/wiki/Earth`, sugerencias y
+  búsqueda respondieron HTTP 200. La búsqueda de `Earth` devolvió coincidencias de título y texto.
+  Una hoja CSS de `Earth` respondió como `text/css`; el enlace relativo `The_Blue_Marble` resolvió
+  a otro artículo y `USA` redirigió a `United_States`.
+- `Earth` contiene un infobox. `Euler's_formula` contiene MathML y referencias a SVG de fórmulas;
+  se confirmó que un SVG se sirve como `image/svg+xml`. Las imágenes fotográficas de `Earth` están
+  representadas por marcadores SVG, acorde con la edición sin imágenes.
+- No hay navegador gráfico ni Playwright/Selenium instalado en este entorno. Por tanto, la entrega
+  HTTP de estilos y recursos está verificada, pero no su aplicación visual. La revisión visual y las
+  pruebas de rendimiento, `nopic` mediano y WSL siguen pendientes.
+
+## Medición preliminar y reanudación
+
+- La descarga real de `simple mini` se interrumpió con Ctrl+C dejando el `.part`; al repetir el
+  comando, se reanudó desde el parcial y terminó con SHA-256 verificado. Se marca esa tarea de fase 2
+  como completada.
+- En `simple mini` (530.482.005 bytes), `create_server` tardó 0,078 s en abrir el ZIM y escuchar;
+  el proceso midió 38,6 MiB de RSS antes de buscar y 99,5 MiB después. Siete peticiones
+  `/search?q=Earth` dieron 38,0–86,0 ms (mediana 42,4 ms; máximo observado 86,0 ms).
+- Es una medición de referencia en un proceso Python 3.13.5 y un ZIM `mini`; no representa el
+  arranque de CLI completo ni satisface la prueba de `nopic` de un idioma mediano. La carga de
+  búsquedas elevó el RSS durante el ensayo; no se midió memoria tras liberar cachés o reiniciar.
+
+## Validación WSL: ext4 frente a `/mnt/c`
+
+- Confirmado WSL2 en `i330`; `/home` usa ext4 y `/mnt/c` usa 9p. Se probó el mismo ZIM
+  `simple mini` (530.482.005 bytes) desde `~/src/download-wikipedia/WIKIPEDIA_SIMPLE` y desde
+  `/mnt/c/Users/Fran/download-wikipedia-validation`.
+- El subcomando `serve` arrancó desde las dos rutas; `/` y `/search?q=Earth` respondieron HTTP 200.
+- Medición en procesos independientes: apertura y escucha en 0,027 s para ext4 y 0,401 s para 9p;
+  RSS tras buscar: 99,3 MiB y 99,4 MiB. Mediana de siete búsquedas: 41,1 ms en ext4 y 143,4 ms
+  en 9p (máximos observados: 84,4 y 243,1 ms). Para estos datos, `/mnt/c` fue unas 3,5 veces más
+  lento en búsqueda; se recomienda guardar los ZIM en el sistema de archivos Linux.
+- `download-wikipedia info --lang es --flavor nopic` encontró la edición 2026-10 de 12,4 GB.
+  No se inició: al ritmo de la descarga anterior, requeriría muchas horas. La validación pendiente
+  de `nopic` mediano necesitará una red más rápida.
+- El usuario comprobó el visor en navegador y confirmó que estilos, enlaces y búsqueda funcionan;
+  queda cerrada la validación visual de `simple mini`.
+
+## Fase 3 — Indicador externo y portada con búsqueda
+
+- Las páginas HTML servidas desde el ZIM reciben una regla CSS que añade `↗ requiere conexión` a
+  enlaces HTTP(S). Los recursos que no son HTML se sirven sin modificación.
+- La portada ahora conserva el enlace a un artículo aleatorio y ofrece un formulario de búsqueda
+  grande que envía la consulta a los resultados existentes.
+- Se añadieron pruebas para el indicador y el formulario. La suite terminó con `39 passed`,
+  `download-wikipedia doctor` pasó y `git diff --check` no detectó errores.
+- Smoke test sobre el ZIM real: `/home` mostró el formulario, `/wiki/Earth` recibió el indicador y
+  la hoja CSS de Vector siguió respondiendo como `text/css` sin modificaciones.
+
+## Fase 3 — Navegación externa, paginación y apertura del navegador
+
+- Los enlaces HTTP(S) dentro del iframe reciben `target="_blank"` y `rel="noopener noreferrer"`;
+  el tachado discreto y el título emergente indican que requieren conexión. Los enlaces locales
+  conservan su navegación dentro del visor.
+- Los resultados de título y texto admiten `?page=N`, usando offsets de `libzim`; los controles de
+  anterior/siguiente se muestran según haya resultados en esa dirección.
+- `serve --open` abre una pestaña con `webbrowser` en Linux y usa `explorer.exe` en WSL si existe.
+  Si el navegador no se puede abrir, el servidor sigue activo y muestra la dirección para abrirla
+  manualmente.
+- README y roadmap actualizados. Verificación final: `43 passed`, `download-wikipedia doctor` pasó
+  y `git diff --check` terminó sin errores.
+- Smoke test adicional con el ZIM real: `/` incluye la lógica de pestaña nueva, `/wiki/Earth`
+  recibe el tachado y `/search?q=Earth&page=2` devuelve la segunda página.
+
+## 18 de diciembre de 2026 — Fecha de copia y enlace a Wikipedia
+
+- La barra superior incorpora `ⓘ` y `🔗` a la derecha del buscador. El cuadro de información muestra
+  el título actual y la fecha del ZIM; explica que el archivo no incluye la fecha individual de
+  revisión de cada artículo.
+- El botón de enlace se habilita para páginas HTML y construye su URL pública con el metadato
+  `Source` del ZIM y la ruta canónica del artículo. Usa HTTPS, abre otra pestaña y queda oculto para
+  búsqueda y recursos internos.
+- Se añadieron pruebas del orden de los botones y de la fecha/URL pública de un artículo; falta
+  `44 passed`, `download-wikipedia doctor` pasó y `git diff --check` terminó sin errores.
+- Smoke test con el ZIM real: para `Earth`, el API devuelve fecha `2026-09-27` y URL
+  `https://simple.wikipedia.org/wiki/Earth`.

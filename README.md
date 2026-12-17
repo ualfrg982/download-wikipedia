@@ -4,10 +4,30 @@ Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: versión 0.1 funcional. Descarga, verificación, reanudación y visor local están probados
-> con un ZIM sintético y un espejo HTTP local. El catálogo real de Kiwix se ha comprobado para
-> `simple` y `es`; la validación del visor con un ZIM real sigue pendiente (ver `docs/ROADMAP.md`,
-> fase 2 y el resumen en `docs/WORKLOG.md`).
+> Estado: versión 0.1 funcional. Descarga, reanudación y visor se han probado con un ZIM sintético;
+> el visor también se validó con `simple mini` real en Linux/WSL. Sigue pendiente medir un ZIM
+> `nopic` de idioma mediano (ver `docs/ROADMAP.md` y `docs/WORKLOG.md`).
+
+## Guía rápida
+
+Desde la raíz del repositorio, prepara el entorno una vez:
+
+```bash
+./scripts/setup.sh
+source .venv/bin/activate
+download-wikipedia doctor
+```
+
+Consulta primero el tamaño, descarga un idioma y abre el visor:
+
+```bash
+download-wikipedia info --lang es
+download-wikipedia download --lang es --dest ~/wikis
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
+```
+
+Para probar con una edición más pequeña, usa `--lang simple --flavor mini`. El visor muestra la fecha
+de la copia ZIM y permite abrir la página actual en Wikipedia cuando hay conexión.
 
 ## Cómo funciona
 
@@ -44,7 +64,13 @@ download-wikipedia download --lang simple --flavor mini --dest ~/wikis --dry-run
 
 # Consultar sin conexión: abre http://localhost:8080 en el navegador de Windows o Linux
 download-wikipedia serve ~/wikis/WIKIPEDIA_ES
+
+# Abrir el visor automáticamente en una pestaña del navegador
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
 ```
+
+La barra del visor incluye un botón de información con la fecha de la copia ZIM y otro para abrir
+el artículo actual en Wikipedia. Los ZIM no incluyen la fecha de revisión individual de cada página.
 
 Opciones útiles de `download`: `--flavor nopic|mini`, `--max-size-gb 100`, `--dry-run`, `--yes`.
 

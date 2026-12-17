@@ -27,12 +27,16 @@ def build_test_zim(path: Path) -> Path:
 
     with Creator(str(path)).config_indexing(True, "spa") as c:
         c.set_mainpath("Portada")
-        c.add_item(Page("Portada", "Portada", "<html><head><title>Portada</title></head><body><a href='./Alan_Turing'>Alan Turing</a></body></html>"))
+        c.add_item(Page("Portada", "Portada", "<html><head><title>Portada</title></head><body><a href='./Alan_Turing'>Alan Turing</a><a href='https://example.org/info'>Fuente externa</a></body></html>"))
         c.add_item(Page("Alan_Turing", "Alan Turing", "<html><head><title>Alan Turing</title></head><body>Matemático británico pionero de la informática</body></html>"))
+        for number in range(25):
+            page_path = f"Alan_Page_{number:02}"
+            c.add_item(Page(page_path, f"Alan Page {number:02}", f"Documento de búsqueda número {number}"))
         c.add_item(Page("_mw_/estilo.css", "estilo", "body{color:#111}", "text/css", False))
         c.add_redirection("Turing", "Turing", "Alan_Turing", {Hint.FRONT_ARTICLE: True})
         for k, v in {"Title": "Wikipedia de prueba", "Language": "spa", "Description": "ZIM sintético para tests",
-                     "Creator": "tests", "Publisher": "tests", "Date": "2026-01-01", "Name": "wikipedia_es_test"}.items():
+                     "Creator": "tests", "Publisher": "tests", "Date": "2026-01-01", "Name": "wikipedia_es_test",
+                     "Source": "es.wikipedia.org"}.items():
             c.add_metadata(k, v)
     return path
 
