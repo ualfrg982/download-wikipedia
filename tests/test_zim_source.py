@@ -8,7 +8,7 @@ LISTING = """
 <a href="wikipedia_es_all_nopic_2025-08.zim">x</a>
 <a href="wikipedia_es_all_nopic_2025-08.zim.sha256">x</a>
 <a href="wikipedia_en_all_nopic_2025-08.zim">x</a>
-<a href="wikipedia_en_simple_all_nopic_2025-07.zim">x</a>
+<a href="wikipedia_en-simple_all_nopic_2025-07.zim">x</a>
 """
 
 
@@ -24,7 +24,7 @@ def test_does_not_mix_languages():
 
 def test_simple_alias():
     rel = zim.latest(zim.parse_listing(LISTING, "simple", "nopic"))
-    assert rel.filename == "wikipedia_en_simple_all_nopic_2025-07.zim"
+    assert rel.filename == "wikipedia_en-simple_all_nopic_2025-07.zim"
 
 
 def test_maxi_is_rejected():

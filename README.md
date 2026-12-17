@@ -4,9 +4,10 @@ Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: esqueleto funcional (v0.1). Descarga, verificación, reanudación y visor local están
-> implementados y probados con un ZIM sintético y un espejo HTTP local. **Falta validarlo con un
-> ZIM real de Wikipedia** (ver `docs/ROADMAP.md`, fase 2).
+> Estado: versión 0.1 funcional. Descarga, verificación, reanudación y visor local están probados
+> con un ZIM sintético y un espejo HTTP local. El catálogo real de Kiwix se ha comprobado para
+> `simple` y `es`; la validación del visor con un ZIM real sigue pendiente (ver `docs/ROADMAP.md`,
+> fase 2 y el resumen en `docs/WORKLOG.md`).
 
 ## Cómo funciona
 

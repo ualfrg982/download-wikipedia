@@ -16,4 +16,4 @@ def test_invalid_lang(bad):
 
 def test_zim_lang_code():
     assert zim_lang_code("es") == "es"
-    assert zim_lang_code("simple") == "en_simple"
+    assert zim_lang_code("simple") == "en-simple"

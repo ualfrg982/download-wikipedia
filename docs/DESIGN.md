@@ -39,6 +39,10 @@ mover la carpeta, basta un `tar` sin compresión.
 3. Descarga a `*.zim.part` con `Range` (reanudable) y reintentos.
 4. Verifica SHA-256 si existe `<archivo>.sha256`; renombra a `.zim`; escribe `manifest.json`.
 
+En los nombres de Kiwix, Simple English usa el código `en-simple` (con guion): por ejemplo,
+`wikipedia_en-simple_all_mini_AAAA-MM.zim`. La opción de CLI sigue siendo `--lang simple` y la
+carpeta de salida `WIKIPEDIA_SIMPLE`.
+
 ## Visor
 
 `/` es una página con barra superior fija (inicio, atrás, adelante, aleatorio, buscador con
