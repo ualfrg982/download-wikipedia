@@ -36,7 +36,8 @@ de la copia ZIM y permite abrir la página actual en Wikipedia cuando hay conexi
 2. Lo lee con [`libzim`](https://pypi.org/project/libzim/) (librería de Python, se instala con `pip`)
    y lo sirve con un servidor propio en `127.0.0.1`.
 
-Decisiones del proyecto: ver `docs/DESIGN.md`.
+Decisiones del proyecto: ver `docs/DESIGN.md`. La propuesta para la futura interfaz de escritorio
+está en [`docs/INTERFAZ-USUARIO.md`](docs/INTERFAZ-USUARIO.md).
 
 ## Instalación (WSL / Linux)
 
