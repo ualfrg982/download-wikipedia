@@ -1,1 +1,1 @@
-"""Backends de descarga: `zim` (por defecto) y `crawl` (pendiente)."""
+"""Backends de descarga: `zim` (por defecto) y utilidades parciales de `crawl`."""

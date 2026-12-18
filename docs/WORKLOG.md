@@ -112,7 +112,47 @@ de [`ROADMAP.md`](ROADMAP.md).
 - El botón de enlace se habilita para páginas HTML y construye su URL pública con el metadato
   `Source` del ZIM y la ruta canónica del artículo. Usa HTTPS, abre otra pestaña y queda oculto para
   búsqueda y recursos internos.
-- Se añadieron pruebas del orden de los botones y de la fecha/URL pública de un artículo; falta
-  `44 passed`, `download-wikipedia doctor` pasó y `git diff --check` terminó sin errores.
+- Se añadieron pruebas del orden de los botones y de la fecha/URL pública de un artículo. La suite
+  terminó con `44 passed`, `download-wikipedia doctor` pasó y `git diff --check` terminó sin errores.
 - Smoke test con el ZIM real: para `Earth`, el API devuelve fecha `2026-09-27` y URL
   `https://simple.wikipedia.org/wiki/Earth`.
+
+## 18 de diciembre de 2026 — Fase 4: enumeración de títulos
+
+- `sources/crawl.py` ofrece `all_pages(lang)`, un generador que solicita el espacio principal,
+  excluye redirecciones y sigue todos los campos del cursor `continue`. Limita el lote a 500
+  (máximo anónimo de la API) y permite detenerse tras `limit` títulos. Usa `fetch.http_get`, que
+  identifica el cliente y reintenta ante 429/503.
+- Las pruebas locales cubren continuación completa en varios lotes, el dominio `simple.wikipedia.org`,
+  límite de salida, errores de API, respuestas mal formadas, cursor repetido y límites de lote:
+  `9 passed`. Las pruebas no usan internet.
+- Smoke test manual en `es.wikipedia.org`: 3 peticiones secuenciales con lotes de 2 devolvieron
+  5 títulos y siguieron el cursor real. La documentación oficial confirma el uso de `apcontinue` y
+  que se deben reenviar los campos de `continue` ([Allpages](https://www.mediawiki.org/wiki/API:Allpages),
+  [Continue](https://www.mediawiki.org/wiki/API:Continue)); las peticiones siguen la guía de
+  [etiqueta de la API](https://www.mediawiki.org/wiki/API:Etiquette).
+- En este punto se había implementado la enumeración con checkpoint, pero todavía faltaban la
+  descarga de artículos, el progreso global y servir el almacén crawl.
+- `enumerate_to_sqlite` guarda cada lote y el cursor siguiente en una transacción. Si la siguiente
+  petición falla, conserva el último cursor; al volver a ejecutarse, reanuda desde ahí. La tabla
+  `pages` reserva estado, categoría y profundidad para los siguientes pasos. Las pruebas simulan una
+  interrupción de red, verifican el cursor guardado y completan la enumeración al reanudar.
+- Verificación completa tras estos cambios: `53 passed`, `doctor` pasó y `git diff --check` terminó
+  sin errores. Categorías/profundidad y descarga de HTML siguen pendientes.
+- Se implementó `CrawlStore`, que guarda HTML comprimido con zlib, migra la tabla existente de
+  checkpoints y ofrece búsqueda por título con límite y desplazamiento. `CrawlContent` adapta el
+  almacén a la interfaz usada por el servidor; `serve` acepta la base SQLite directamente o busca
+  `crawl.sqlite3`/`crawl.sqlite`/`crawl.db` dentro de una carpeta.
+- Las pruebas cubren lectura del HTML, paginación de sugerencias y rutas HTTP servidas desde SQLite.
+  Verificación actual: `58 passed`, `download-wikipedia doctor` pasó y `git diff --check` terminó
+  sin errores. En el siguiente cambio se integrará la descarga HTML reanudable con la CLI.
+- `parse_page_html` obtiene HTML renderizado con `action=parse`; la API documenta `prop=text` como el
+  HTML parseado ([API:Parsing wikitext](https://www.mediawiki.org/wiki/API:Parse)). Las llamadas se
+  hacen secuencialmente con `maxlag=5` y el User-Agent identificable del proyecto.
+- `download --mode crawl` ejecuta la enumeración y descarga el contenido a `crawl.sqlite3`. El estado
+  y el último error se guardan por título; al repetir se omiten los ya descargados y se reintentan
+  los fallidos. Los errores de transporte y las respuestas `maxlag` detienen el proceso dejando el
+  resto pendiente. Se puede consultar la base con `serve`.
+- Verificación final de esta entrega: `63 passed`, `download-wikipedia doctor` pasó y
+  `git diff --check` terminó sin errores. Siguen pendientes los filtros por categoría/profundidad y
+  la validación visual/performance del modo crawl; el modo ZIM sigue siendo el recomendado.

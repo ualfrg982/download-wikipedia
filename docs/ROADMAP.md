@@ -49,10 +49,17 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 
 ## Fase 4 — Modo `crawl` (opcional)
 
-- [ ] Enumerar títulos con `list=allpages` (paginando con `continue`).
-- [ ] Descargar lista de títulos/categoría/profundidad con estado en SQLite y reanudación.
-- [ ] Almacén SQLite con HTML comprimido y búsqueda por título.
-- [ ] Servir ese almacén desde `server.py` (abstraer el acceso a contenido).
+- [x] Enumerar títulos con `list=allpages` (paginando con `continue`).
+      `sources/crawl.py` ya expone un iterador reanudable por cursor, con límite de lote y un
+      límite opcional de títulos para pruebas parciales. Validado con la API española en 3 llamadas.
+- [x] Enumerar títulos con estado y cursor reanudable en SQLite.
+      Cada lote y el cursor siguiente se guardan en la misma transacción.
+- [ ] Añadir selección de páginas por categorías y profundidad.
+- [x] Almacén SQLite con HTML comprimido y búsqueda paginada por título.
+- [x] Servir el almacén SQLite desde `server.py` con la misma interfaz del visor ZIM.
+- [x] Descargar páginas HTML enumeradas y actualizar su estado/progreso en SQLite.
+      `download --mode crawl` guarda éxitos y fallos en `crawl.sqlite3`, muestra progreso,
+      reanuda pendientes/reintenta errores y se detiene ante fallos de transporte o `maxlag`.
 
 ## Fase 5 — Distribución
 

@@ -75,6 +75,10 @@ class ZimContent:
         except Exception:
             return default
 
+    @property
+    def has_fulltext_index(self) -> bool:
+        return bool(self.archive.has_fulltext_index)
+
     def _resolve(self, entry):
         for _ in range(MAX_REDIRECTS):
             if not entry.is_redirect:
@@ -269,8 +273,11 @@ fromHash();
 </script></body></html>"""
 
 
-def make_handler(content: ZimContent):
-    title = content.metadata("Title", content.zim_path.stem)
+def make_handler(content: ZimContent | object):
+    source_path = getattr(
+        content, "zim_path", getattr(getattr(content, "store", None), "database", Path("Wikipedia"))
+    )
+    title = content.metadata("Title", Path(source_path).stem)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "download-wikipedia"
@@ -383,7 +390,7 @@ def make_handler(content: ZimContent):
                 has_next |= title_has_next
                 body += "<h2>Coincidencias por título</h2>"
                 body += "<ul>" + "".join(f'<li><a href="{_wiki_url(p)}">{html.escape(t)}</a></li>' for p, t in titles) + "</ul>" if titles else "<p class='muted'>Sin coincidencias.</p>"
-                if content.archive.has_fulltext_index:
+                if content.has_fulltext_index:
                     seen = {p for p, _ in titles}
                     texts, text_has_next = content.fulltext_page(query, text_offset, 20)
                     has_next |= text_has_next
@@ -408,7 +415,13 @@ def make_handler(content: ZimContent):
 
 
 def create_server(zim_path: Path, host: str = "127.0.0.1", port: int = 8080) -> ThreadingHTTPServer:
-    content = ZimContent(zim_path)
+    zim_path = Path(zim_path)
+    if zim_path.suffix.lower() in {".sqlite", ".sqlite3", ".db"}:
+        from .sources.sqlite_store import CrawlContent
+
+        content = CrawlContent(zim_path)
+    else:
+        content = ZimContent(zim_path)
     return ThreadingHTTPServer((host, port), make_handler(content))
 
 

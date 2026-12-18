@@ -60,6 +60,9 @@ download-wikipedia info --lang es
 # Descargar (crea ./WIKIPEDIA_ES). Reanuda si se interrumpe: basta repetir el comando.
 download-wikipedia download --lang es --dest ~/wikis
 
+# Alternativa experimental basada en la API (HTML en SQLite; puede tardar mucho)
+download-wikipedia download --lang es --mode crawl --dest ~/wikis
+
 # Probar rápido con algo pequeño
 download-wikipedia download --lang simple --flavor mini --dest ~/wikis --dry-run
 
@@ -68,7 +71,15 @@ download-wikipedia serve ~/wikis/WIKIPEDIA_ES
 
 # Abrir el visor automáticamente en una pestaña del navegador
 download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
+
+# El backend crawl también se sirve desde su base SQLite
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES
 ```
+
+El modo `crawl` enumera las páginas del idioma y descarga su HTML renderizado una por una. Guarda
+el avance en `crawl.sqlite3`; al repetir el comando continúa lo pendiente y reintenta los errores.
+`--dry-run` muestra el destino sin crear archivos ni consultar Wikipedia. La fase todavía no incluye
+filtros por categoría o profundidad.
 
 La barra del visor incluye un botón de información con la fecha de la copia ZIM y otro para abrir
 el artículo actual en Wikipedia. Los ZIM no incluyen la fecha de revisión individual de cada página.
@@ -94,7 +105,7 @@ src/download_wikipedia/
   manifest.py     manifest.json de cada carpeta descargada
   server.py       visor local (libzim + http.server)
   sources/zim.py  backend por defecto: descarga del ZIM
-  sources/crawl.py  backend de descargas parciales (pendiente)
+  sources/crawl.py  enumeración y descarga reanudable mediante la API
 tests/            pytest (sin red: usan un espejo HTTP local y un ZIM sintético)
 docs/             DESIGN.md, ROADMAP.md, PLAN-inicial.md
 AGENTS.md         instrucciones para agentes de IA que trabajen en el repo

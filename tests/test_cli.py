@@ -43,9 +43,32 @@ def test_invalid_language(tmp_path, capsys):
     assert run("download", "--lang", "../x", "--dest", str(tmp_path)) == 1
 
 
-def test_crawl_mode_not_implemented(tmp_path, capsys):
-    assert run("download", "--lang", "es", "--mode", "crawl", "--dest", str(tmp_path)) == 1
-    assert "crawl" in capsys.readouterr().err
+def test_crawl_mode_runs_and_uses_sqlite_destination(monkeypatch, tmp_path, capsys):
+    from download_wikipedia.sources import crawl
+
+    calls = {}
+    result = crawl.CrawlDownloadResult(total=2, downloaded=2, failed=0)
+
+    def fake_run(lang, database, *, progress):
+        calls.update(lang=lang, database=database, progress=progress)
+        progress(2, 2)
+        return result
+
+    monkeypatch.setattr(crawl, "run", fake_run)
+
+    assert run("download", "--lang", "es", "--mode", "crawl", "--dest", str(tmp_path), "--yes") == 0
+    assert calls["lang"] == "es"
+    assert calls["database"] == tmp_path.resolve() / "WIKIPEDIA_ES" / "crawl.sqlite3"
+    assert "Descargadas: 2; con error: 0." in capsys.readouterr().out
+
+
+def test_crawl_mode_dry_run_does_not_create_database(tmp_path, capsys):
+    destination = tmp_path / "wikis"
+    assert run(
+        "download", "--lang", "es", "--mode", "crawl", "--dest", str(destination), "--dry-run"
+    ) == 0
+    assert not destination.exists()
+    assert "dry-run" in capsys.readouterr().out
 
 
 def test_serve_accepts_open_flag(monkeypatch, test_zim):

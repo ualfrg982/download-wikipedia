@@ -34,10 +34,37 @@ def cmd_download(args: argparse.Namespace) -> int:
     if args.mode == "crawl":
         from .sources import crawl
 
+        crawl_folder = Path(args.dest).expanduser().resolve() / output_name(lang)
+        database = crawl_folder / "crawl.sqlite3"
+        print(f"Idioma:    {lang}")
+        print(f"Destino:   {database}")
+        print("Modo:      crawl (HTML renderizado por la API de Wikipedia)")
+        if args.dry_run:
+            print("(--dry-run: no se contacta la API ni se crea la base de datos)")
+            return 0
+        if not args.yes and sys.stdin.isatty():
+            if input("Se enumerarán y descargarán los artículos disponibles. ¿Continuar? [s/N] ").strip().lower() not in ("s", "si", "sí", "y", "yes"):
+                print("Cancelado.")
+                return 0
+
+        crawl_folder.mkdir(parents=True, exist_ok=True)
+
+        def show_progress(done: int, total: int) -> None:
+            print(f"\rPáginas procesadas: {done}/{total}", end="", flush=True)
+
         try:
-            crawl.run()
-        except NotImplementedError as e:
+            result = crawl.run(lang, database, progress=show_progress)
+        except (ValueError, RuntimeError, OSError) as e:
+            print(file=sys.stderr)
             return _err(str(e))
+        if result.total:
+            print()
+        print(f"Descargadas: {result.downloaded}; con error: {result.failed}.")
+        if result.failed:
+            print("Vuelve a ejecutar el mismo comando para reintentar las páginas fallidas.", file=sys.stderr)
+            return 1
+        print(f"\nListo: {crawl_folder}\nPara consultarla:  download-wikipedia serve {crawl_folder}")
+        return 0
 
     dest = Path(args.dest).expanduser().resolve()
     folder = dest / output_name(lang)
@@ -94,20 +121,25 @@ def cmd_download(args: argparse.Namespace) -> int:
 # -- serve ------------------------------------------------------------------
 def _find_zim(target: Path) -> Path | None:
     if target.is_file():
-        return target
+        return target if target.suffix.lower() in {".zim", ".sqlite", ".sqlite3", ".db"} else None
     if target.is_dir():
         manifest = read_manifest(target)
         if manifest and (target / manifest["zim_file"]).is_file():
             return target / manifest["zim_file"]
         found = sorted(target.glob("*.zim"))
-        return found[0] if found else None
+        if found:
+            return found[0]
+        for name in ("crawl.sqlite3", "crawl.sqlite", "crawl.db"):
+            database = target / name
+            if database.is_file():
+                return database
     return None
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
     zim_path = _find_zim(Path(args.path).expanduser())
     if zim_path is None:
-        return _err(f"No encuentro ningún .zim en {args.path}. Pasa la carpeta WIKIPEDIA_XX o el archivo .zim.")
+        return _err(f"No encuentro ningún .zim ni base crawl en {args.path}. Pasa la carpeta WIKIPEDIA_XX o un archivo compatible.")
     from .server import serve_forever
 
     try:
