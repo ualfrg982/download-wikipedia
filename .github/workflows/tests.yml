@@ -39,4 +39,7 @@ jobs:
         run: |
           python -m pip install pipx
           python -m pipx install .
-          "$HOME/.local/bin/download-wikipedia" doctor
+          "$PIPX_BIN_DIR/download-wikipedia" doctor
+        env:
+          PIPX_HOME: ${{ runner.temp }}/pipx
+          PIPX_BIN_DIR: ${{ runner.temp }}/pipx-bin
