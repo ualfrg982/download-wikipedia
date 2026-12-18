@@ -1,4 +1,4 @@
-"""Interfaz de línea de comandos: download-wikipedia {download,serve,info,get,doctor}."""
+"""Interfaz de línea de comandos: download-wikipedia {download,serve,info,update,get,doctor}."""
 from __future__ import annotations
 
 import argparse
@@ -162,6 +162,78 @@ def cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_update(args: argparse.Namespace) -> int:
+    folder = Path(args.path).expanduser().resolve()
+    try:
+        manifest_data = read_manifest(folder)
+    except (OSError, ValueError) as e:
+        return _err(f"No se puede leer manifest.json en {folder}: {e}")
+    if not isinstance(manifest_data, dict):
+        return _err(f"No encuentro manifest.json en {folder}. Pasa una carpeta WIKIPEDIA_XX descargada.")
+
+    try:
+        raw_lang = manifest_data["lang"]
+        if not isinstance(raw_lang, str):
+            raise ValueError("El campo lang del manifiesto no es válido.")
+        lang = normalize_lang(raw_lang)
+        flavor = manifest_data["flavor"]
+        current_date = manifest_data["release_date"]
+        current_file = manifest_data["zim_file"]
+        if not all(isinstance(value, str) and value for value in (flavor, current_date, current_file)):
+            raise ValueError("El manifiesto no contiene variante, edición y nombre de archivo válidos.")
+        release = zim.find_release(lang, flavor, args.base_url)
+    except (KeyError, ValueError, LookupError, RuntimeError, OSError) as e:
+        return _err(f"No se pudo comprobar la actualización: {e}")
+
+    print(f"Idioma: {lang} · variante: {flavor}")
+    print(f"Edición instalada: {current_date}")
+    print(f"Última edición:    {release.date} ({release.filename})")
+    if release.date <= current_date:
+        if not (folder / current_file).is_file():
+            return _err(f"El manifiesto apunta a un archivo que no existe: {folder / current_file}")
+        print("La Wikipedia ya está actualizada.")
+        return 0
+
+    size = fetch.remote_size(release.url)
+    print(f"Tamaño: {_fmt_gb(size)} · límite: {args.max_size_gb} GB")
+    if size and size > args.max_size_gb * GB:
+        return _err(f"El archivo ({_fmt_gb(size)}) supera el límite de {args.max_size_gb} GB.")
+
+    destination = folder / release.filename
+    part = destination.with_name(destination.name + ".part")
+    already = part.stat().st_size if part.exists() else 0
+    destination_complete = destination.is_file() and (size is None or destination.stat().st_size == size)
+    if size and not destination_complete:
+        needed = max(0, int((size - already) * 1.02))
+        free = shutil.disk_usage(folder).free
+        if needed > free:
+            return _err(f"Espacio insuficiente en {folder}: hacen falta ~{_fmt_gb(needed)} y hay {_fmt_gb(free)} libres.")
+
+    if args.dry_run:
+        print("(--dry-run: no se descarga nada)")
+        return 0
+    if not args.yes and sys.stdin.isatty():
+        if input("¿Descargar la nueva edición? [s/N] ").strip().lower() not in ("s", "si", "sí", "y", "yes"):
+            print("Cancelado.")
+            return 0
+
+    try:
+        path, verified = zim.download_release(release, folder, size)
+    except (RuntimeError, OSError) as e:
+        return _err(f"{e}\nVuelve a ejecutar `download-wikipedia update {folder}` para reanudar.")
+    if not verified:
+        print("Aviso: no se encontró suma SHA-256 publicada; no se pudo verificar la integridad.", file=sys.stderr)
+    write_manifest(
+        folder,
+        Manifest(
+            lang=lang, flavor=flavor, zim_file=path.name, source_url=release.url,
+            release_date=release.date, size_bytes=path.stat().st_size, sha256_verified=verified,
+        ),
+    )
+    print(f"Actualizada a {release.date}: {path}\nLa edición anterior se conserva en {folder}.")
+    return 0
+
+
 def cmd_get(args: argparse.Namespace) -> int:
     try:
         print(fetch.get_page(args.url, Path(args.output_dir)))
@@ -221,6 +293,14 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--lang", required=True)
     common(i)
     i.set_defaults(func=cmd_info)
+
+    u = sub.add_parser("update", help="comprobar y descargar una edición ZIM más reciente")
+    u.add_argument("path", help="carpeta WIKIPEDIA_XX con manifest.json")
+    u.add_argument("--max-size-gb", type=float, default=DEFAULT_MAX_GB)
+    u.add_argument("--dry-run", action="store_true", help="comprobar sin descargar")
+    u.add_argument("--yes", "-y", action="store_true", help="no pedir confirmación")
+    u.add_argument("--base-url", default=zim.BASE_URL, help=argparse.SUPPRESS)
+    u.set_defaults(func=cmd_update)
 
     g = sub.add_parser("get", help="descargar una sola página a un .html")
     g.add_argument("url")

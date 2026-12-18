@@ -71,6 +71,69 @@ def test_crawl_mode_dry_run_does_not_create_database(tmp_path, capsys):
     assert "dry-run" in capsys.readouterr().out
 
 
+def _write_zim_manifest(folder, filename, release_date):
+    from download_wikipedia.manifest import Manifest, write_manifest
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / filename).write_bytes(b"old ZIM data")
+    write_manifest(folder, Manifest(
+        lang="es", flavor="nopic", zim_file=filename,
+        source_url=f"https://example.test/{filename}", release_date=release_date,
+        size_bytes=len(b"old ZIM data"), sha256_verified=True,
+    ))
+
+
+def test_update_downloads_new_release_and_keeps_old_zim(mirror, tmp_path, capsys):
+    root, base = mirror
+    old_name = "wikipedia_es_all_nopic_2025-08.zim"
+    new_name = "wikipedia_es_all_nopic_2025-09.zim"
+    folder = tmp_path / "WIKIPEDIA_ES"
+    _write_zim_manifest(folder, old_name, "2025-08")
+    publish(root, old_name, b"old ZIM data")
+    publish(root, new_name, b"new ZIM data" * 10)
+
+    assert run("update", str(folder), "--yes", "--base-url", base) == 0
+
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["release_date"] == "2025-09"
+    assert manifest["zim_file"] == new_name
+    assert (folder / old_name).is_file() and (folder / new_name).is_file()
+    assert "Actualizada" in capsys.readouterr().out
+
+
+def test_update_dry_run_does_not_modify_folder(mirror, tmp_path, capsys):
+    root, base = mirror
+    old_name = "wikipedia_es_all_nopic_2025-08.zim"
+    new_name = "wikipedia_es_all_nopic_2025-09.zim"
+    folder = tmp_path / "WIKIPEDIA_ES"
+    _write_zim_manifest(folder, old_name, "2025-08")
+    publish(root, new_name, b"new data")
+    before_manifest = (folder / "manifest.json").read_bytes()
+
+    assert run("update", str(folder), "--dry-run", "--base-url", base) == 0
+
+    assert (folder / "manifest.json").read_bytes() == before_manifest
+    assert not (folder / new_name).exists()
+    assert "dry-run" in capsys.readouterr().out
+
+
+def test_update_reports_no_new_release(mirror, tmp_path, capsys):
+    root, base = mirror
+    filename = "wikipedia_es_all_nopic_2025-08.zim"
+    folder = tmp_path / "WIKIPEDIA_ES"
+    _write_zim_manifest(folder, filename, "2025-08")
+    publish(root, filename, b"old ZIM data")
+
+    assert run("update", str(folder), "--base-url", base) == 0
+
+    assert "ya está actualizada" in capsys.readouterr().out
+
+
+def test_update_requires_manifest(tmp_path, capsys):
+    assert run("update", str(tmp_path / "WIKIPEDIA_ES")) == 1
+    assert "manifest.json" in capsys.readouterr().err
+
+
 def test_serve_accepts_open_flag(monkeypatch, test_zim):
     import download_wikipedia.server as server
 

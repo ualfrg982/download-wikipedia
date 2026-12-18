@@ -1,5 +1,36 @@
 # Resumen de trabajo
 
+## 18 de diciembre de 2026 — Inicio de preparación de release 0.1
+
+- Se creó `.github/workflows/tests.yml`: GitHub Actions ejecutará `pytest` con Python 3.11 y 3.13
+  en cada push, pull request o ejecución manual. El workflow solo solicita permiso de lectura del
+  repositorio y no conserva las credenciales de checkout.
+- README actualizado con insignia de CI, instalación del checkout mediante `pipx`, una captura del
+  visor y la información de licencia MIT elegida por el usuario.
+- El entorno de trabajo es Debian 13 sobre WSL2. La comprobación de `pipx` no representa todavía la
+  instalación exigida en Ubuntu 22.04/24.04.
+- `PIPX_HOME=/tmp/download-wikipedia-pipx-home pipx install .` instaló la versión 0.1.0 en Python
+  3.13.5; el ejecutable reportó la versión y `doctor` detectó `libzim` 4.1.0 correctamente. Se usó
+  un directorio temporal para no cambiar la instalación global del usuario.
+- Se añadió `download-wikipedia update WIKIPEDIA_XX`: compara la edición del manifiesto con el
+  catálogo, admite `--dry-run`, límite de tamaño y confirmación; conserva el ZIM anterior y escribe
+  el manifiesto nuevo solo tras terminar la descarga. Pruebas contra el espejo HTTP local cubren
+  actualización, modo de prueba, sin cambios y manifiesto ausente (`4 passed`).
+- Se reconstruyó el entorno temporal de `pipx` después de añadir `update`; la ayuda del ejecutable
+  instalado enumera el nuevo subcomando.
+- Verificación tras CI, `pipx` y `update`: `67 passed`, `download-wikipedia doctor` pasó y
+  `git diff --check` terminó sin errores.
+- El usuario eligió MIT. Se añadió `LICENSE` con `ualfrg982`, titular asociado al repositorio, y se
+  actualizó la sección de licencia/atribución del README para distinguir el código del contenido
+  de Wikipedia. `pyproject.toml` declara SPDX `MIT` y empaqueta el archivo de licencia con la
+  configuración PEP 639 de setuptools 77 o posterior ([guía de setuptools](https://setuptools.pypa.io/en/latest/userguide/license_migration.html)).
+- El usuario aportó `docs/images/visor-simple.png`; se incorporó al README como captura del visor.
+- El wheel temporal generado por `pipx` informa `License-Expression: MIT` e incluye `LICENSE` como
+  `License-File`. La suite final volvió a pasar: `67 passed`; `doctor` y `git diff --check` pasaron.
+- En paralelo, continúa la descarga de `es nopic` 2026-10 para cerrar la validación real de fase 2;
+  última lectura: 9,2 GB de 12,4 GB (73,9%), estimación de 98 minutos. Al terminar falta medir el
+  arranque, memoria y búsqueda con ese archivo.
+
 ## 17 de diciembre de 2026
 
 - Se preparó el entorno virtual local con Python 3.13.5 y se instaló el proyecto con sus

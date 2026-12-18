@@ -27,8 +27,9 @@ Marca `[x]` al completar. Criterios de aceptación entre paréntesis.
       servidor entrega correctamente. Las fotografías del artículo se sustituyen por marcadores
       SVG; no se hizo una revisión visual en navegador.
 - [ ] Probar `nopic` de un idioma mediano. Medir RAM, tiempo de arranque y latencia de búsqueda.
-      `es nopic` 2026-10 pesa 12,4 GB; no se descargó por el tiempo estimado con la conexión actual.
-      Medición preliminar de `simple mini` disponible en `WORKLOG.md`; no sustituye esta prueba.
+      `es nopic` 2026-10 pesa 12,4 GB. La descarga está en curso; después habrá que medir RAM,
+      tiempo de arranque y latencia de búsqueda. Medición preliminar de `simple mini` disponible
+      en `WORKLOG.md`; no sustituye esta prueba.
 - [x] Interrumpir una descarga con Ctrl+C y reanudarla.
       El parcial de `simple mini` se conservó tras Ctrl+C y se completó después con el mismo
       comando; el manifiesto confirma la verificación SHA-256.
@@ -61,8 +62,18 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
       `download --mode crawl` guarda éxitos y fallos en `crawl.sqlite3`, muestra progreso,
       reanuda pendientes/reintenta errores y se detiene ante fallos de transporte o `maxlag`.
 
-## Fase 5 — Distribución
+## Fase 5 — Release 0.1
 
-- [ ] README con capturas, licencia del código, CI (GitHub Actions) con `pytest`.
-- [ ] `pipx install .` y comprobación en Ubuntu 22.04/24.04 bajo WSL.
-- [ ] Subcomando `update` (comparar `manifest.json` con la última edición disponible).
+- [x] Completar README de usuario e incluir una captura real del visor.
+- [x] Licencia MIT añadida en `LICENSE`, con titular alineado al usuario del repositorio.
+- [x] CI de GitHub Actions con `pytest` para Python 3.11 y 3.13.
+- [x] Instalar con `pipx` desde el checkout en Debian 13/WSL2.
+- [ ] Comprobar la instalación en Ubuntu 22.04/24.04 bajo WSL.
+- [x] Subcomando `update`: comparar `manifest.json` con la última edición disponible y descargar
+      la nueva sin borrar la edición anterior; el manifiesto cambia al completar la descarga.
+- [ ] Cerrar tareas pendientes de validación real de fase 2 y los filtros por categoría/profundidad
+      del modo crawl, o retirar explícitamente del alcance de 0.1 lo que no se vaya a publicar.
+- [ ] Preparar notas de versión y comprobar los artefactos/versionado antes de publicar `0.1.0`.
+
+La interfaz gráfica descrita en `INTERFAZ-USUARIO.md` queda para la versión 0.2; no forma parte
+del alcance de la primera release.

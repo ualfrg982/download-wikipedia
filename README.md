@@ -1,12 +1,14 @@
 # download-wikipedia
 
+[![Pruebas](https://github.com/ualfrg982/download-wikipedia/actions/workflows/tests.yml/badge.svg)](https://github.com/ualfrg982/download-wikipedia/actions/workflows/tests.yml)
+
 Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_<IDIOMA>` y
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: versión 0.1 funcional. Descarga, reanudación y visor se han probado con un ZIM sintético;
-> el visor también se validó con `simple mini` real en Linux/WSL. Sigue pendiente medir un ZIM
-> `nopic` de idioma mediano (ver `docs/ROADMAP.md` y `docs/WORKLOG.md`).
+> Estado: versión 0.1 en preparación. Las pruebas automatizadas usan un espejo HTTP local y un ZIM
+> sintético; el visor también se validó visualmente con `simple mini` real en Linux/WSL. Sigue
+> pendiente la validación de rendimiento con `nopic` español (ver `docs/ROADMAP.md` y `docs/WORKLOG.md`).
 
 ## Guía rápida
 
@@ -28,6 +30,10 @@ download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
 
 Para probar con una edición más pequeña, usa `--lang simple --flavor mini`. El visor muestra la fecha
 de la copia ZIM y permite abrir la página actual en Wikipedia cuando hay conexión.
+
+## Captura
+
+![Visor local con la Wikipedia Simple English mini](docs/images/visor-simple.png)
 
 ## Cómo funciona
 
@@ -51,6 +57,13 @@ source .venv/bin/activate
 download-wikipedia doctor     # comprueba Python, libzim y espacio libre
 ```
 
+También se puede instalar el checkout con `pipx`, que crea un entorno aislado para el comando:
+
+```bash
+pipx install .
+download-wikipedia doctor
+```
+
 ## Uso
 
 ```bash
@@ -72,6 +85,9 @@ download-wikipedia serve ~/wikis/WIKIPEDIA_ES
 # Abrir el visor automáticamente en una pestaña del navegador
 download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
 
+# Comprobar si hay una edición más reciente y descargarla
+download-wikipedia update ~/wikis/WIKIPEDIA_ES
+
 # El backend crawl también se sirve desde su base SQLite
 download-wikipedia serve ~/wikis/WIKIPEDIA_ES
 ```
@@ -85,6 +101,7 @@ La barra del visor incluye un botón de información con la fecha de la copia ZI
 el artículo actual en Wikipedia. Los ZIM no incluyen la fecha de revisión individual de cada página.
 
 Opciones útiles de `download`: `--flavor nopic|mini`, `--max-size-gb 100`, `--dry-run`, `--yes`.
+`update` conserva la edición anterior y cambia el manifiesto solo cuando la descarga nueva termina.
 
 **Consejo WSL:** guarda los datos en el sistema de archivos de Linux (`~/wikis`), no en
 `/mnt/c/...`: es mucho más rápido.
@@ -99,13 +116,14 @@ export DOWNLOAD_WIKIPEDIA_CONTACT="tu-email@ejemplo.com"
 
 ```
 src/download_wikipedia/
-  cli.py          subcomandos: download, serve, info, get, doctor
+  cli.py          subcomandos: download, serve, info, update, get, doctor
   naming.py       validación de idioma y nombre WIKIPEDIA_XX
   fetch.py        HTTP: reintentos, descarga con reanudación, SHA-256
   manifest.py     manifest.json de cada carpeta descargada
   server.py       visor local (libzim + http.server)
   sources/zim.py  backend por defecto: descarga del ZIM
   sources/crawl.py  enumeración y descarga reanudable mediante la API
+  sources/sqlite_store.py  almacenamiento y lectura del modo crawl
 tests/            pytest (sin red: usan un espejo HTTP local y un ZIM sintético)
 docs/             DESIGN.md, ROADMAP.md, PLAN-inicial.md
 AGENTS.md         instrucciones para agentes de IA que trabajen en el repo
@@ -129,5 +147,6 @@ git push -u origin main
 
 ## Licencia y atribución
 
-Pendiente de elegir licencia para el código. El contenido de Wikipedia se publica bajo
-CC BY-SA 4.0; si redistribuyes datos, conserva la atribución.
+El código de este proyecto se distribuye bajo la [licencia MIT](LICENSE). El contenido de Wikipedia
+tiene su propia licencia (habitualmente CC BY-SA 4.0); si redistribuyes datos, conserva la atribución
+y comprueba la licencia concreta del contenido utilizado.
