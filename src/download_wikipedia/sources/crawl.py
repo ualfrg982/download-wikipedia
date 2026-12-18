@@ -22,6 +22,12 @@ class AllPagesBatch:
 
 
 @dataclass(frozen=True)
+class CategoryMembersBatch:
+    members: list[dict[str, object]]
+    continuation: dict[str, str] | None
+
+
+@dataclass(frozen=True)
 class CrawlDownloadResult:
     total: int
     downloaded: int
@@ -97,14 +103,12 @@ def all_pages_batches(
             response = json.loads(fetch.http_get(url).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as e:
             raise RuntimeError(f"La API de Wikipedia para {code} devolvió JSON no válido.") from e
-
         if not isinstance(response, dict):
             raise RuntimeError(f"La API de Wikipedia para {code} devolvió una respuesta no válida.")
         if error := response.get("error"):
             code_name = error.get("code", "error") if isinstance(error, dict) else "error"
             detail = error.get("info", "sin detalle") if isinstance(error, dict) else str(error)
             raise RuntimeError(f"Error de la API de Wikipedia ({code_name}): {detail}")
-
         query = response.get("query")
         if not isinstance(query, dict):
             raise RuntimeError(f"La respuesta de la API de Wikipedia para {code} no contiene una consulta válida.")
@@ -117,22 +121,88 @@ def all_pages_batches(
             if not isinstance(title, str):
                 raise RuntimeError(f"La API de Wikipedia para {code} devolvió un título no válido.")
             titles.append(title)
-
-        continuation = response.get("continue")
-        if continuation is None:
+        next_cursor = response.get("continue")
+        if next_cursor is None:
             yield AllPagesBatch(titles, None)
             return
-        if not isinstance(continuation, dict) or not all(
-            isinstance(key, str) and isinstance(value, str) for key, value in continuation.items()
+        if not isinstance(next_cursor, dict) or not all(
+            isinstance(key, str) and isinstance(value, str) for key, value in next_cursor.items()
         ):
             raise RuntimeError(f"La API de Wikipedia para {code} devolvió un cursor `continue` no válido.")
-        cursor = tuple(sorted(continuation.items()))
+        cursor = tuple(sorted(next_cursor.items()))
         if cursor in seen_continues:
             raise RuntimeError(f"La API de Wikipedia para {code} repitió el cursor `continue`.")
         seen_continues.add(cursor)
-        yield AllPagesBatch(titles, continuation)
-        params.update(continuation)
+        yield AllPagesBatch(titles, next_cursor)
+        params.update(next_cursor)
 
+
+def category_members_batches(
+    lang: str,
+    category: str,
+    *,
+    batch_size: int = MAX_BATCH_SIZE,
+    continuation: dict[str, str] | None = None,
+) -> Iterator[CategoryMembersBatch]:
+    """Enumera miembros directos de una categoría y conserva el cursor de la API."""
+    code = normalize_lang(lang)
+    if not 1 <= batch_size <= MAX_BATCH_SIZE:
+        raise ValueError(f"batch_size debe estar entre 1 y {MAX_BATCH_SIZE}.")
+    name = category.strip()
+    if name.startswith("Category:"):
+        name = name[len("Category:"):].strip()
+    if not name:
+        raise ValueError("El nombre de categoría no puede estar vacío.")
+    if continuation is not None and not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in continuation.items()
+    ):
+        raise ValueError("continuation debe ser un diccionario de cadenas.")
+
+    params: dict[str, str] = {
+        "action": "query", "format": "json", "formatversion": "2",
+        "list": "categorymembers", "cmtitle": f"Category:{name}",
+        "cmtype": "page|subcat", "cmprop": "title|type", "cmlimit": str(batch_size),
+        "maxlag": "5",
+    }
+    endpoint = f"https://{code}.wikipedia.org/w/api.php"
+    seen: set[tuple[tuple[str, str], ...]] = set()
+    if continuation:
+        cursor = tuple(sorted(continuation.items()))
+        seen.add(cursor)
+        params.update(continuation)
+    while True:
+        url = endpoint + "?" + urllib.parse.urlencode(params)
+        try:
+            response = json.loads(fetch.http_get(url).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise RuntimeError(f"La API de Wikipedia para {code} devolvió JSON no válido.") from e
+        if not isinstance(response, dict):
+            raise RuntimeError(f"La API de Wikipedia para {code} devolvió una respuesta no válida.")
+        if error := response.get("error"):
+            error_code = error.get("code", "error") if isinstance(error, dict) else "error"
+            detail = error.get("info", "sin detalle") if isinstance(error, dict) else str(error)
+            raise RuntimeError(f"Error de la API de Wikipedia ({error_code}): {detail}")
+        query = response.get("query")
+        members = query.get("categorymembers") if isinstance(query, dict) else None
+        if not isinstance(members, list):
+            raise RuntimeError(f"La respuesta de la API para {code} no contiene `categorymembers`.")
+        if any(not isinstance(member, dict) or not isinstance(member.get("title"), str)
+               or not isinstance(member.get("ns"), int) for member in members):
+            raise RuntimeError(f"La API de Wikipedia para {code} devolvió miembros no válidos.")
+        next_cursor = response.get("continue")
+        if next_cursor is not None:
+            if not isinstance(next_cursor, dict) or not all(
+                isinstance(key, str) and isinstance(value, str) for key, value in next_cursor.items()
+            ):
+                raise RuntimeError(f"La API de Wikipedia para {code} devolvió un cursor no válido.")
+            cursor = tuple(sorted(next_cursor.items()))
+            if cursor in seen:
+                raise RuntimeError(f"La API de Wikipedia para {code} repitió el cursor `continue`.")
+            seen.add(cursor)
+        yield CategoryMembersBatch(members, next_cursor)
+        if next_cursor is None:
+            return
+        params.update(next_cursor)
 
 def enumerate_to_sqlite(
     lang: str,
@@ -147,6 +217,9 @@ def enumerate_to_sqlite(
     database = Path(database).expanduser()
     database.parent.mkdir(parents=True, exist_ok=True)
 
+    from .sqlite_store import CrawlStore
+
+    CrawlStore(database)
     with closing(sqlite3.connect(database, timeout=30)) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS pages ("
@@ -161,10 +234,12 @@ def enumerate_to_sqlite(
             "CHECK(complete IN (0, 1)))"
         )
         state = db.execute(
-            "SELECT lang, continuation, complete FROM crawl_state WHERE id = 1"
+            "SELECT lang, continuation, complete, mode FROM crawl_state WHERE id = 1"
         ).fetchone()
         if state and state[0] != code:
             raise ValueError(f"La base de datos ya contiene una enumeración del idioma {state[0]}.")
+        if state and state[3] != "allpages":
+            raise ValueError("La base de datos ya usa un modo de enumeración por categorías.")
         if state is None:
             with db:
                 db.execute("INSERT INTO crawl_state (id, lang) VALUES (1, ?)", (code,))
@@ -187,6 +262,87 @@ def enumerate_to_sqlite(
                     "UPDATE crawl_state SET continuation = ?, complete = ? WHERE id = 1",
                     (next_cursor, int(batch.continuation is None)),
                 )
+        return db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
+
+
+def enumerate_categories_to_sqlite(
+    lang: str,
+    database: Path | str,
+    categories: list[str],
+    *,
+    max_depth: int = 1,
+    batch_size: int = MAX_BATCH_SIZE,
+) -> int:
+    """Enumera artículos de categorías y subcategorías hasta `max_depth`, reanudable."""
+    from .sqlite_store import CrawlStore
+
+    code = normalize_lang(lang)
+    if not 1 <= batch_size <= MAX_BATCH_SIZE:
+        raise ValueError(f"batch_size debe estar entre 1 y {MAX_BATCH_SIZE}.")
+    if max_depth < 0:
+        raise ValueError("depth no puede ser negativo.")
+    normalized = []
+    for category in categories:
+        name = category.strip()
+        if name.startswith("Category:"):
+            name = name[len("Category:"):].strip()
+        if not name:
+            raise ValueError("Las categorías no pueden estar vacías.")
+        normalized.append(name)
+    if not normalized:
+        raise ValueError("Indica al menos una categoría.")
+    normalized = sorted(set(normalized), key=str.casefold)
+    config = json.dumps({"categories": normalized, "max_depth": max_depth}, ensure_ascii=False,
+                        sort_keys=True)
+    database = Path(database).expanduser()
+    database.parent.mkdir(parents=True, exist_ok=True)
+    CrawlStore(database)
+    with closing(sqlite3.connect(database, timeout=30)) as db:
+        state = db.execute("SELECT lang, complete, mode, config FROM crawl_state WHERE id = 1").fetchone()
+        if state:
+            if state[0] != code:
+                raise ValueError(f"La base de datos ya contiene una enumeración del idioma {state[0]}.")
+            if state[2] != "category" or state[3] != config:
+                raise ValueError("La selección de categorías o profundidad no coincide con la base existente.")
+        else:
+            with db:
+                db.execute("INSERT INTO crawl_state (id, lang, mode, config) VALUES (1, ?, 'category', ?)",
+                           (code, config))
+                db.executemany("INSERT INTO crawl_categories (category, depth) VALUES (?, 0)",
+                               ((name,) for name in normalized))
+        if state and state[1]:
+            return db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
+
+        while True:
+            row = db.execute(
+                "SELECT category, depth, continuation FROM crawl_categories "
+                "WHERE complete = 0 ORDER BY depth, category LIMIT 1"
+            ).fetchone()
+            if row is None:
+                with db:
+                    db.execute("UPDATE crawl_state SET complete = 1 WHERE id = 1")
+                break
+            category, depth, raw_cursor = row
+            cursor = json.loads(raw_cursor) if raw_cursor else None
+            for batch in category_members_batches(code, category, batch_size=batch_size,
+                                                   continuation=cursor):
+                next_cursor = (json.dumps(batch.continuation, ensure_ascii=False, sort_keys=True)
+                               if batch.continuation is not None else None)
+                with db:
+                    for member in batch.members:
+                        title = member["title"]
+                        namespace = member["ns"]
+                        kind = member.get("type")
+                        if namespace == 0 and kind != "subcat":
+                            db.execute("INSERT OR IGNORE INTO pages (title, category, depth) VALUES (?, ?, ?)",
+                                       (title, category, depth))
+                        elif namespace == 14 and depth < max_depth:
+                            child = title.split(":", 1)[-1].strip()
+                            if child:
+                                db.execute("INSERT OR IGNORE INTO crawl_categories (category, depth) VALUES (?, ?)",
+                                           (child, depth + 1))
+                    db.execute("UPDATE crawl_categories SET continuation = ?, complete = ? WHERE category = ?",
+                               (next_cursor, int(batch.continuation is None), category))
         return db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
 
 
@@ -266,9 +422,16 @@ def run(
     *,
     batch_size: int = MAX_BATCH_SIZE,
     progress: Callable[[int, int], None] | None = None,
+    categories: list[str] | None = None,
+    depth: int = 1,
 ) -> CrawlDownloadResult:
     """Enumera y descarga artículos, reanudando desde el checkpoint SQLite."""
     code = normalize_lang(lang)
-    count = enumerate_to_sqlite(code, database, batch_size=batch_size)
+    if categories is None:
+        count = enumerate_to_sqlite(code, database, batch_size=batch_size)
+    else:
+        count = enumerate_categories_to_sqlite(
+            code, database, categories, max_depth=depth, batch_size=batch_size
+        )
     print(f"Artículos enumerados: {count}")
     return download_pending_pages(database, progress=progress)

@@ -31,6 +31,11 @@ def cmd_download(args: argparse.Namespace) -> int:
     except ValueError as e:
         return _err(str(e))
 
+    if args.mode != "crawl" and (args.category or args.depth is not None):
+        return _err("--category y --depth solo se pueden usar junto con --mode crawl.")
+    if not args.category and args.depth is not None:
+        return _err("--depth requiere al menos una opción --category.")
+
     if args.mode == "crawl":
         from .sources import crawl
 
@@ -38,6 +43,10 @@ def cmd_download(args: argparse.Namespace) -> int:
         database = crawl_folder / "crawl.sqlite3"
         print(f"Idioma:    {lang}")
         print(f"Destino:   {database}")
+        if args.category:
+            print(f"Categorías: {', '.join(args.category)} (profundidad: {args.depth if args.depth is not None else 1})")
+        else:
+            print("Categorías: todas las páginas del espacio principal")
         print("Modo:      crawl (HTML renderizado por la API de Wikipedia)")
         if args.dry_run:
             print("(--dry-run: no se contacta la API ni se crea la base de datos)")
@@ -53,7 +62,10 @@ def cmd_download(args: argparse.Namespace) -> int:
             print(f"\rPáginas procesadas: {done}/{total}", end="", flush=True)
 
         try:
-            result = crawl.run(lang, database, progress=show_progress)
+            result = crawl.run(
+                lang, database, progress=show_progress,
+                categories=args.category, depth=args.depth if args.depth is not None else 1,
+            )
         except (ValueError, RuntimeError, OSError) as e:
             print(file=sys.stderr)
             return _err(str(e))
@@ -277,6 +289,9 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--lang", required=True, help="código de idioma de Wikipedia: es, en, fr, simple...")
     d.add_argument("--dest", default=".", help="directorio donde se crea WIKIPEDIA_<IDIOMA> (por defecto, el actual)")
     d.add_argument("--mode", choices=("zim", "crawl"), default="zim")
+    d.add_argument("--category", action="append", help="categoría de Wikipedia para limitar crawl (repetible)")
+    d.add_argument("--depth", type=int,
+                   help="niveles de subcategorías incluidos por crawl (0 = solo categorías indicadas)")
     d.add_argument("--yes", "-y", action="store_true", help="no pedir confirmación")
     d.add_argument("--dry-run", action="store_true", help="mostrar qué se haría sin descargar")
     common(d)

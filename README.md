@@ -7,8 +7,8 @@ la consulta **sin conexión** en `http://localhost` desde el navegador, con bús
 internos funcionando. Pensado para terminal de Linux o WSL.
 
 > Estado: versión 0.1 en preparación. Las pruebas automatizadas usan un espejo HTTP local y un ZIM
-> sintético; el visor también se validó visualmente con `simple mini` real en Linux/WSL. Sigue
-> pendiente la validación de rendimiento con `nopic` español (ver `docs/ROADMAP.md` y `docs/WORKLOG.md`).
+> sintético; el visor también se validó visualmente con `simple mini` y se midió con `es nopic` real
+> en Debian/WSL2. Consulta resultados y pendientes en `docs/ROADMAP.md` y `docs/WORKLOG.md`.
 
 ## Guía rápida
 
@@ -76,6 +76,13 @@ download-wikipedia download --lang es --dest ~/wikis
 # Alternativa experimental basada en la API (HTML en SQLite; puede tardar mucho)
 download-wikipedia download --lang es --mode crawl --dest ~/wikis
 
+# Limitar crawl a una categoría y sus subcategorías directas (profundidad 1)
+download-wikipedia download --lang es --mode crawl --category "Física" --dest ~/wikis
+
+# Varias categorías y solo sus artículos directos (profundidad 0)
+download-wikipedia download --lang es --mode crawl --category "Física" \
+  --category "Historia" --depth 0 --dest ~/wikis
+
 # Probar rápido con algo pequeño
 download-wikipedia download --lang simple --flavor mini --dest ~/wikis --dry-run
 
@@ -94,8 +101,11 @@ download-wikipedia serve ~/wikis/WIKIPEDIA_ES
 
 El modo `crawl` enumera las páginas del idioma y descarga su HTML renderizado una por una. Guarda
 el avance en `crawl.sqlite3`; al repetir el comando continúa lo pendiente y reintenta los errores.
-`--dry-run` muestra el destino sin crear archivos ni consultar Wikipedia. La fase todavía no incluye
-filtros por categoría o profundidad.
+`--category` se puede repetir para limitar el contenido a categorías; `--depth 0` incluye solo sus
+artículos directos, `--depth 1` añade subcategorías directas y cada nivel adicional profundiza un
+nivel más. El valor predeterminado es 1 cuando se indica una categoría. Si no se indican categorías,
+se conserva la enumeración completa. La selección y profundidad deben coincidir al reanudar una base.
+`--dry-run` muestra el destino sin crear archivos ni consultar Wikipedia.
 
 La barra del visor incluye un botón de información con la fecha de la copia ZIM y otro para abrir
 el artículo actual en Wikipedia. Los ZIM no incluyen la fecha de revisión individual de cada página.

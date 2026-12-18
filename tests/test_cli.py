@@ -49,8 +49,8 @@ def test_crawl_mode_runs_and_uses_sqlite_destination(monkeypatch, tmp_path, caps
     calls = {}
     result = crawl.CrawlDownloadResult(total=2, downloaded=2, failed=0)
 
-    def fake_run(lang, database, *, progress):
-        calls.update(lang=lang, database=database, progress=progress)
+    def fake_run(lang, database, *, progress, categories=None, depth=1):
+        calls.update(lang=lang, database=database, progress=progress, categories=categories, depth=depth)
         progress(2, 2)
         return result
 
@@ -69,6 +69,23 @@ def test_crawl_mode_dry_run_does_not_create_database(tmp_path, capsys):
     ) == 0
     assert not destination.exists()
     assert "dry-run" in capsys.readouterr().out
+
+
+def test_crawl_mode_accepts_repeated_categories_and_depth(monkeypatch, tmp_path):
+    from download_wikipedia.sources import crawl
+
+    calls = {}
+    monkeypatch.setattr(crawl, "run", lambda lang, database, **kwargs: (
+        calls.update(lang=lang, database=database, **kwargs), crawl.CrawlDownloadResult(0, 0, 0)
+    )[1])
+    assert run("download", "--lang", "es", "--mode", "crawl", "--category", "Física",
+               "--category", "Historia", "--depth", "0", "--dest", str(tmp_path), "--yes") == 0
+    assert calls["categories"] == ["Física", "Historia"]
+    assert calls["depth"] == 0
+
+
+def test_depth_requires_crawl_category(tmp_path):
+    assert run("download", "--lang", "es", "--depth", "2", "--dry-run", "--dest", str(tmp_path)) == 1
 
 
 def _write_zim_manifest(folder, filename, release_date):

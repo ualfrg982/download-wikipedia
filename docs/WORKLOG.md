@@ -25,11 +25,22 @@
   de Wikipedia. `pyproject.toml` declara SPDX `MIT` y empaqueta el archivo de licencia con la
   configuración PEP 639 de setuptools 77 o posterior ([guía de setuptools](https://setuptools.pypa.io/en/latest/userguide/license_migration.html)).
 - El usuario aportó `docs/images/visor-simple.png`; se incorporó al README como captura del visor.
+- El usuario sustituyó la captura por una página sin el texto de plantilla sin procesar; README apunta
+  a la versión revisada.
 - El wheel temporal generado por `pipx` informa `License-Expression: MIT` e incluye `LICENSE` como
   `License-File`. La suite final volvió a pasar: `67 passed`; `doctor` y `git diff --check` pasaron.
-- En paralelo, continúa la descarga de `es nopic` 2026-10 para cerrar la validación real de fase 2;
-  última lectura: 9,2 GB de 12,4 GB (73,9%), estimación de 98 minutos. Al terminar falta medir el
-  arranque, memoria y búsqueda con ese archivo.
+- La descarga `es nopic` 2026-10 terminó en `WIKIPEDIA_ES/`; `manifest.json` registra
+  `sha256_verified: true`, edición 2026-10 y 13.298.215.428 bytes. `doctor` pasó con Python 3.13.5 y
+  `libzim` 4.1.0.
+- Smoke test manual del visor con el ZIM real: `create_server` arrancó en 0,52 s; RSS 81,8 MB al
+  abrir el archivo y unos 155 MB tras las peticiones. Medianas de 3 GET: `/home` 1,2 ms,
+  `/wiki/Madrid` 10,8 ms, sugerencias de título 113,6 ms y búsqueda de texto `España` 328,8 ms.
+  El artículo respondió 1.010.429 bytes. El ensayo fue en el sistema de archivos Linux de WSL2;
+  no se comparó con `/mnt/c` para este ZIM grande.
+- El usuario confirmó verde la ejecución inicial de GitHub Actions. Como el WSL disponible es Debian
+  13 y Docker no está integrado, se amplió localmente el workflow a Ubuntu 22.04/24.04 × Python
+  3.11/3.13 y se añadió una comprobación `pipx install .` + `doctor`; falta subir y confirmar esta
+  nueva matriz.
 
 ## 17 de diciembre de 2026
 
@@ -187,3 +198,18 @@ de [`ROADMAP.md`](ROADMAP.md).
 - Verificación final de esta entrega: `63 passed`, `download-wikipedia doctor` pasó y
   `git diff --check` terminó sin errores. Siguen pendientes los filtros por categoría/profundidad y
   la validación visual/performance del modo crawl; el modo ZIM sigue siendo el recomendado.
+
+## 18 de diciembre de 2026 — Categorías para crawl
+
+- `download --mode crawl` admite `--category` repetido y `--depth`; profundidad cero incluye los
+  miembros directos y cada nivel extra permite recorrer subcategorías un nivel más. Sin categorías,
+  se conserva el modo anterior de enumeración completa.
+- Las categorías, sus cursores y el progreso de páginas se guardan en SQLite. El checkpoint se
+  actualiza en la misma transacción que cada lote; al reanudar, idioma, categorías y profundidad deben
+  coincidir con la base existente. Se excluyen miembros fuera del espacio principal.
+- README y hoja de ruta actualizados. La suite completa local terminó con `76 passed`; las pruebas
+  utilizan la API simulada y no hacen peticiones externas. `download-wikipedia doctor` pasó con
+  Python 3.13.5 y libzim 4.1.0; también pasó `git diff --check`.
+- Se generaron wheel y sdist de prueba en `/tmp/download-wikipedia-release-check/`; los metadatos
+  reportan `download-wikipedia 0.1.0`, Python ≥3.11 y MIT, e incluyen `LICENSE`. No se añadieron
+  artefactos generados al repositorio. La matriz CI sigue pendiente de subir y verificar.

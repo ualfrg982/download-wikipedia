@@ -38,8 +38,19 @@ class CrawlStore:
                 db.execute(
                     "CREATE TABLE IF NOT EXISTS crawl_state ("
                     "id INTEGER PRIMARY KEY CHECK(id = 1), lang TEXT NOT NULL, "
-                    "continuation TEXT, complete INTEGER NOT NULL DEFAULT 0 "
+                    "continuation TEXT, complete INTEGER NOT NULL DEFAULT 0, "
+                    "mode TEXT NOT NULL DEFAULT 'allpages', config TEXT "
                     "CHECK(complete IN (0, 1)))"
+                )
+                state_columns = {row[1] for row in db.execute("PRAGMA table_info(crawl_state)")}
+                if "mode" not in state_columns:
+                    db.execute("ALTER TABLE crawl_state ADD COLUMN mode TEXT NOT NULL DEFAULT 'allpages'")
+                if "config" not in state_columns:
+                    db.execute("ALTER TABLE crawl_state ADD COLUMN config TEXT")
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS crawl_categories ("
+                    "category TEXT PRIMARY KEY, depth INTEGER NOT NULL, continuation TEXT, "
+                    "complete INTEGER NOT NULL DEFAULT 0 CHECK(complete IN (0, 1)))"
                 )
 
     def add_page(self, title: str, content: bytes, mimetype: str = "text/html") -> None:

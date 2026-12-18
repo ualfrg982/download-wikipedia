@@ -26,10 +26,10 @@ Marca `[x]` al completar. Criterios de aceptación entre paréntesis.
       En `Earth` se encontró el infobox; `Euler's_formula` incluye MathML y SVG de fórmula que el
       servidor entrega correctamente. Las fotografías del artículo se sustituyen por marcadores
       SVG; no se hizo una revisión visual en navegador.
-- [ ] Probar `nopic` de un idioma mediano. Medir RAM, tiempo de arranque y latencia de búsqueda.
-      `es nopic` 2026-10 pesa 12,4 GB. La descarga está en curso; después habrá que medir RAM,
-      tiempo de arranque y latencia de búsqueda. Medición preliminar de `simple mini` disponible
-      en `WORKLOG.md`; no sustituye esta prueba.
+- [x] Probar `nopic` de un idioma mediano. Medir RAM, tiempo de arranque y latencia de búsqueda.
+      `es nopic` 2026-10 (12,4 GiB) completado y verificado por SHA-256. En Debian 13/WSL2:
+      arranque 0,52 s; RSS 81,8 MB al abrir y unos 155 MB tras las consultas; búsqueda de texto
+      mediana 328,8 ms. Ver más rutas en `WORKLOG.md`.
 - [x] Interrumpir una descarga con Ctrl+C y reanudarla.
       El parcial de `simple mini` se conservó tras Ctrl+C y se completó después con el mismo
       comando; el manifiesto confirma la verificación SHA-256.
@@ -55,7 +55,8 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
       límite opcional de títulos para pruebas parciales. Validado con la API española en 3 llamadas.
 - [x] Enumerar títulos con estado y cursor reanudable en SQLite.
       Cada lote y el cursor siguiente se guardan en la misma transacción.
-- [ ] Añadir selección de páginas por categorías y profundidad.
+- [x] Añadir selección repetible de categorías y profundidad de subcategorías, con cursores
+      reanudables y comprobación de que la configuración coincida al continuar.
 - [x] Almacén SQLite con HTML comprimido y búsqueda paginada por título.
 - [x] Servir el almacén SQLite desde `server.py` con la misma interfaz del visor ZIM.
 - [x] Descargar páginas HTML enumeradas y actualizar su estado/progreso en SQLite.
@@ -66,14 +67,17 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 
 - [x] Completar README de usuario e incluir una captura real del visor.
 - [x] Licencia MIT añadida en `LICENSE`, con titular alineado al usuario del repositorio.
-- [x] CI de GitHub Actions con `pytest` para Python 3.11 y 3.13.
+- [x] CI inicial de GitHub Actions con `pytest` para Python 3.11 y 3.13 (el usuario confirmó verde).
+- [ ] Matriz CI con Ubuntu 22.04/24.04, Python 3.11/3.13 y comprobación `pipx install .` en cada
+      combinación. El workflow está actualizado localmente; falta subirlo y confirmar verde.
 - [x] Instalar con `pipx` desde el checkout en Debian 13/WSL2.
-- [ ] Comprobar la instalación en Ubuntu 22.04/24.04 bajo WSL.
 - [x] Subcomando `update`: comparar `manifest.json` con la última edición disponible y descargar
       la nueva sin borrar la edición anterior; el manifiesto cambia al completar la descarga.
-- [ ] Cerrar tareas pendientes de validación real de fase 2 y los filtros por categoría/profundidad
-      del modo crawl, o retirar explícitamente del alcance de 0.1 lo que no se vaya a publicar.
-- [ ] Preparar notas de versión y comprobar los artefactos/versionado antes de publicar `0.1.0`.
+- [ ] Decidir si el modo crawl experimental forma parte de 0.1; falta validación real del backend
+      con artículos obtenidos y servidos desde una descarga crawl.
+- [x] Preparar notas de versión 0.1.0: [`RELEASE-NOTES-0.1.0.md`](RELEASE-NOTES-0.1.0.md).
+- [x] Comprobar wheel/sdist y metadatos: nombre, versión `0.1.0`, Python ≥3.11 y licencia MIT.
+- [ ] Confirmar en GitHub la matriz CI actualizada y publicar `0.1.0`.
 
 La interfaz gráfica descrita en `INTERFAZ-USUARIO.md` queda para la versión 0.2; no forma parte
 del alcance de la primera release.
