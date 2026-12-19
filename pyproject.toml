@@ -17,6 +17,7 @@ dev = ["pytest>=7"]
 
 [project.scripts]
 download-wikipedia = "download_wikipedia.cli:main"
+download-wikipedia-gui = "download_wikipedia.gui:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

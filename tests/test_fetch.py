@@ -1,4 +1,5 @@
 import hashlib
+import threading
 
 import pytest
 
@@ -51,3 +52,50 @@ def test_remote_size(mirror):
     root, base = mirror
     publish(root, "e.zim", b"x" * 123)
     assert fetch.remote_size(base + "e.zim") == 123
+
+
+def test_download_file_reports_structured_progress(mirror, tmp_path):
+    root, base = mirror
+    data = b"x" * (2 << 20)
+    publish(root, "progress.zim", data)
+    events = []
+
+    fetch.download_file(
+        base + "progress.zim", tmp_path / "progress.zim", expected_size=len(data),
+        progress=False, on_progress=lambda done, total: events.append((done, total)),
+    )
+
+    assert events
+    assert events[-1] == (len(data), len(data))
+    assert all(0 <= done <= len(data) and total == len(data) for done, total in events)
+
+
+def test_download_file_cancels_and_preserves_partial_by_default(mirror, tmp_path):
+    root, base = mirror
+    data = b"x" * (3 << 20)
+    publish(root, "cancel.zim", data)
+    cancel = threading.Event()
+
+    def cancel_after_first_block(done, total):
+        if done:
+            cancel.set()
+
+    dest = tmp_path / "cancel.zim"
+    with pytest.raises(fetch.DownloadCancelled):
+        fetch.download_file(
+            base + "cancel.zim", dest, expected_size=len(data), progress=False,
+            on_progress=cancel_after_first_block, cancel_event=cancel,
+        )
+
+    assert not dest.exists()
+    assert 0 < dest.with_name(dest.name + ".part").stat().st_size < len(data)
+
+
+def test_download_file_cancels_before_network_request(tmp_path):
+    cancel = threading.Event()
+    cancel.set()
+
+    with pytest.raises(fetch.DownloadCancelled):
+        fetch.download_file("http://invalid.example/file", tmp_path / "file", cancel_event=cancel)
+
+    assert not (tmp_path / "file.part").exists()

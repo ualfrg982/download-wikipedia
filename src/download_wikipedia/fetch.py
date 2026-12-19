@@ -9,15 +9,21 @@ from __future__ import annotations
 
 import hashlib
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Callable
 
 from . import USER_AGENT
 
 _FORBIDDEN = '/\\:*?"<>|'
+
+
+class DownloadCancelled(Exception):
+    """La descarga se detuvo mediante el evento de cancelación."""
 
 
 def _request(url: str, method: str = "GET", extra: dict[str, str] | None = None) -> urllib.request.Request:
@@ -97,6 +103,8 @@ def download_file(
     retries: int = 6,
     timeout: int = 30,
     progress: bool = True,
+    on_progress: Callable[[int, int | None], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> Path:
     """Descarga `url` a `dest` con reanudación. Escribe en `dest.part` y renombra al terminar."""
     dest = Path(dest)
@@ -108,6 +116,8 @@ def download_file(
 
     last: Exception | None = None
     for attempt in range(retries):
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelled("Descarga cancelada.")
         offset = part.stat().st_size if part.exists() else 0
         if expected_size is not None and offset == expected_size:
             break  # ya estaba completo
@@ -120,12 +130,21 @@ def download_file(
                 mode = "ab" if offset else "wb"
                 done = offset
                 t0 = time.monotonic()
+                if on_progress is not None:
+                    on_progress(done, total)
                 with open(part, mode) as out:
-                    while block := resp.read(1 << 20):
+                    while True:
+                        if cancel_event is not None and cancel_event.is_set():
+                            raise DownloadCancelled("Descarga cancelada.")
+                        block = resp.read(1 << 20)
+                        if not block:
+                            break
                         out.write(block)
                         done += len(block)
                         if progress:
                             _print_progress(done, total, offset, t0)
+                        if on_progress is not None:
+                            on_progress(done, total)
                 if progress:
                     print(file=sys.stderr)
             break

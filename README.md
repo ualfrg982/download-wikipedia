@@ -6,9 +6,10 @@ Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: versión 0.1 en preparación. Las pruebas automatizadas usan un espejo HTTP local y un ZIM
-> sintético; el visor también se validó visualmente con `simple mini` y se midió con `es nopic` real
-> en Debian/WSL2. Consulta resultados y pendientes en `docs/ROADMAP.md` y `docs/WORKLOG.md`.
+> Estado: versión 0.1 publicada; versión 0.2 en desarrollo. La GUI Tkinter ya consulta el catálogo,
+> descubre descargas locales y abre el visor. Siguen pendientes la descarga desde la ventana, la cola,
+> la cancelación/eliminación y el empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
+> `docs/INTERFAZ-USUARIO.md` y `docs/WORKLOG.md`.
 
 ## Guía rápida
 
@@ -42,8 +43,8 @@ de la copia ZIM y permite abrir la página actual en Wikipedia cuando hay conexi
 2. Lo lee con [`libzim`](https://pypi.org/project/libzim/) (librería de Python, se instala con `pip`)
    y lo sirve con un servidor propio en `127.0.0.1`.
 
-Decisiones del proyecto: ver `docs/DESIGN.md`. La propuesta para la futura interfaz de escritorio
-está en [`docs/INTERFAZ-USUARIO.md`](docs/INTERFAZ-USUARIO.md).
+Decisiones del proyecto: ver `docs/DESIGN.md`. El plan y estado de la interfaz de escritorio están
+en [`docs/INTERFAZ-USUARIO.md`](docs/INTERFAZ-USUARIO.md).
 
 ## Instalación (WSL / Linux)
 
@@ -55,6 +56,7 @@ git clone <url-del-repo> download-wikipedia && cd download-wikipedia
 ./scripts/setup.sh            # crea .venv e instala el paquete con las dependencias de desarrollo
 source .venv/bin/activate
 download-wikipedia doctor     # comprueba Python, libzim y espacio libre
+download-wikipedia-gui        # abre el prototipo de escritorio
 ```
 
 También se puede instalar el checkout con `pipx`, que crea un entorno aislado para el comando:
@@ -109,15 +111,24 @@ export DOWNLOAD_WIKIPEDIA_CONTACT="tu-email@ejemplo.com"
 
 ```
 src/download_wikipedia/
-  cli.py          subcomandos: download, serve, info, update, get, doctor
-  naming.py       validación de idioma y nombre WIKIPEDIA_XX
-  fetch.py        HTTP: reintentos, descarga con reanudación, SHA-256
-  manifest.py     manifest.json de cada carpeta descargada
-  server.py       visor local (libzim + http.server)
-  sources/zim.py  backend por defecto: descarga del ZIM
-tests/            pytest (sin red: usan un espejo HTTP local y un ZIM sintético)
-docs/             DESIGN.md, ROADMAP.md, PLAN-inicial.md
-AGENTS.md         instrucciones para agentes de IA que trabajen en el repo
+  cli.py                 comandos de terminal y compatibilidad con 0.1
+  gui.py                 ventana Tkinter, tablas, filtros y coordinación de hilos
+  config.py              preferencias EN/ES y carpeta local
+  library.py             descubrimiento/validación de ZIM y parciales
+  local_viewer.py        servidores abiertos desde la GUI
+  download_service.py   descarga compartida, progreso y cancelación
+  fetch.py               HTTP, reintentos, reanudación CLI y SHA-256
+  manifest.py            lectura/escritura de manifest.json
+  server.py              visor HTTP local basado en libzim
+  naming.py              validación de idioma y nombre WIKIPEDIA_XX
+  sources/catalog.py     caché y nombres de idiomas EN/ES
+  sources/zim.py         catálogo Kiwix y ediciones disponibles
+  sources/crawl.py        backend experimental aplazado
+  sources/sqlite_store.py almacén del backend crawl aplazado
+tests/                   pruebas, espejo HTTP local y ZIM sintético
+docs/                    diseño, hoja de ruta, interfaz, historial y notas de versión
+Releases/Release 0.1/   archivos preparados para la publicación manual
+scripts/setup.sh        instalación del entorno de desarrollo
 ```
 
 ## Tests

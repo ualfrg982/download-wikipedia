@@ -1,7 +1,8 @@
 # Instrucciones para agentes de IA
 
 Proyecto: **download-wikipedia**, una herramienta de terminal (Linux/WSL) que descarga la
-Wikipedia de un idioma, sin imágenes, a `WIKIPEDIA_<IDIOMA>` y la sirve en `localhost`.
+Wikipedia de un idioma, sin imágenes, a `WIKIPEDIA_<IDIOMA>` y la sirve en `localhost`. La versión
+0.1 está publicada; la 0.2 planifica una interfaz de escritorio con Tkinter para Linux y Windows.
 Léelo todo antes de tocar código: `README.md`, `docs/DESIGN.md` y `docs/ROADMAP.md`.
 
 ## Decisiones cerradas (no las cambies sin preguntar)
@@ -31,13 +32,13 @@ Léelo todo antes de tocar código: `README.md`, `docs/DESIGN.md` y `docs/ROADMA
 - Todo cambio de comportamiento lleva su test. Las pruebas con ZIM reales y red son manuales
   (se documentan en `docs/ROADMAP.md`).
 
-## Qué NO está verificado todavía
+## Estado y aspectos por verificar
 
-- El servidor se ha probado solo con un ZIM sintético. Con un ZIM real de Wikipedia hay que
-  comprobar: rutas de los artículos, CSS/JS (`_mw_/...`), enlaces relativos, redirecciones,
-  búsqueda y rendimiento. Empieza por la fase 2 de `docs/ROADMAP.md`.
-- El nombre exacto de los archivos y los `.sha256` en `download.kiwix.org` se asumió por la
-  convención `wikipedia_<idioma>_all_<variante>_<AAAA-MM>.zim`: confírmalo con `info`/`--dry-run`.
+- El visor ya se probó con ZIM reales `simple mini` y `es nopic`; ver resultados en `docs/WORKLOG.md`.
+- La interfaz Tkinter de 0.2 debe verificarse en Windows además de Linux, incluyendo instalación de
+  `libzim`, disponibilidad de Tk y empaquetado nativo de escritorio.
+- El backend `crawl` está en el árbol como trabajo aplazado; no se ofrece en la versión 0.1. Antes de
+  reintroducirlo en CLI o GUI, validar con contenido real, reanudación y el visor.
 
 ## Flujo de trabajo sugerido
 

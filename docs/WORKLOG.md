@@ -1,5 +1,138 @@
 # Resumen de trabajo
 
+## 19 de diciembre de 2026 — Ajustes de controles y documentación de 0.2
+
+- En Wikipedias, `All` ahora aparece primero y queda seleccionado al iniciar. El botón Actualizar lista
+  se movió a la barra superior, junto al selector de variante.
+- En Descargadas se añadió el botón Eliminar descargas a la izquierda de Actualizar descargas. Está
+  deshabilitado y no tiene acción hasta implementar el flujo de confirmación/borrado.
+- Se reescribió `INTERFAZ-USUARIO.md` para documentar la estructura por módulos, el estado real de
+  cada pestaña, decisiones de funcionamiento y las tareas pendientes para completar 0.2. Se amplió
+  el mapa de archivos de README y se separaron en ROADMAP las tareas de descarga/cancelación y borrado.
+- No se ejecutaron pruebas, según la instrucción del usuario; `git diff --check` terminó sin errores.
+
+## 19 de diciembre de 2026 — Tamaños, filtros y apertura del visor desde Tkinter
+
+- Las etiquetas de tamaño del catálogo se convierten al formato `506.0 MB`/`3.8 GB` usado por
+  Descargadas. La ordenación parsea unidades y ordena por bytes; las fechas se ordenan
+  cronológicamente.
+- La pestaña Wikipedias ahora permite elegir `nopic`, `mini` o `all`; `all` combina las dos cachés y
+  distingue dos ediciones del mismo idioma. Variante se colocó antes de Edición. Descargadas ahora
+  incluye Variante entre Tamaño y Descarga y filtra por `all`/`nopic`/`mini`.
+- `LocalViewerManager` arranca un servidor ZIM local en puerto efímero, espera respuesta, abre el
+  navegador (incluida la ruta de Explorer para WSL) y reutiliza servidores por archivo. El clic en
+  Abrir no bloquea Tkinter; al cerrar la aplicación detiene sus servidores.
+- Tests cubren formato/orden numérico, combinación y filtro de catálogos, reutilización/cierre del
+  visor y apertura HTTP con el ZIM sintético. Suite completa: `120 passed`; las pruebas focalizadas
+  volvieron a pasar (`15 passed`), junto con `doctor` y `git diff --check`.
+
+## 19 de diciembre de 2026 — Corrección de catálogo y ruta de biblioteca
+
+- Se reprodujo el fallo contra el índice actual: Kiwix entrega un listado Apache en `<pre>`, no una
+  tabla con `<tr>/<td>`. `parse_catalog_listing` ahora admite ambos formatos y extrae el tamaño del
+  texto que sigue al enlace. Una prueba local incluye ediciones `nopic`, `mini` y una variante de
+  tema que debe excluirse.
+- `discover_downloads` ahora admite tanto la carpeta padre de las wikis como una carpeta
+  `WIKIPEDIA_*` elegida directamente. La configuración existente apuntaba a
+  `/home/Fran/src/download-wikipedia/WIKIPEDIA_SIMPLE`; el escaneo encuentra allí `simple mini`
+  2026-09 y comprueba su tamaño de 530,482,005 bytes contra el manifiesto.
+- Verificación manual directa de los servicios reales: 319 ediciones `nopic`, 65 `mini`, nombres de
+  575 idiomas (incluye Spanish y Simple English). Las pruebas automáticas continúan usando datos
+  simulados.
+- Suite completa tras estos cambios: `114 passed`; `download-wikipedia doctor` y `git diff --check`
+  pasaron.
+
+## 19 de diciembre de 2026 — Descubrimiento local e integración del catálogo
+
+- `library.discover_downloads` busca únicamente carpetas directas `WIKIPEDIA_*`. Considera completa
+  una descarga si hay manifiesto válido, el ZIM existe y su tamaño coincide; detecta archivos `.part`
+  reconocidos por nombre y los presenta como incompletos. Omite carpetas ajenas, JSON dañados,
+  tamaños discrepantes, symlinks y rutas maliciosas, incluyendo separadores Windows en Linux.
+- La pestaña Descargadas ahora explora la carpeta configurada, muestra tamaños/fechas localizados y
+  tiene un botón de actualización para detectar cambios externos. Todavía no abre ni cancela filas.
+- La pestaña Wikipedias carga el catálogo real y los nombres EN/ES en un hilo de fondo, muestra el
+  tamaño publicado y la edición, permite elegir `nopic`/`mini` y refrescar. La caché evita peticiones
+  repetidas; si no hay catálogo disponible se conserva el listado sintético claramente identificado.
+- Se añadieron tests del descubrimiento y del formato de filas/localización; pruebas específicas:
+  `23 passed`. Suite completa: `112 passed`; `doctor` y `git diff --check` pasaron. Falta revisar
+  visualmente la ventana con catálogo real y probar la actualización de la biblioteca desde la GUI.
+
+## 19 de diciembre de 2026 — Prototipo Tkinter y preferencias
+
+- `config.py` guarda idioma (`en`/`es`) y carpeta de descargas en XDG Config bajo Linux o AppData
+  bajo Windows. El JSON se escribe mediante reemplazo atómico; si falta o no es válido, usa inglés
+  y `~/Downloads/download-wikipedia`.
+- `gui.py` presenta las pestañas Intro, Wikipedias y Descargadas. Permite cambiar idioma y carpeta,
+  muestra instrucciones y tablas de muestra EN/ES que se pueden ordenar. El texto de la interfaz
+  identifica claramente que las filas y acciones son ficticias, hasta conectar catálogo y descargas.
+- Se añadió el ejecutable de desarrollo `download-wikipedia-gui`; el prototipo se ejecuta con el
+  Python instalado, todavía no es el paquete autónomo planeado para publicar.
+- Pruebas nuevas cubren guardado/lectura, JSON corrupto, valores inválidos, ruta XDG y traducciones.
+  La suite completa pasó con `104 passed`; `doctor` y `git diff --check` pasaron. También se
+  verificó la entrada de consola del nuevo comando. La comprobación visual en una sesión de escritorio
+  queda pendiente.
+
+## 19 de diciembre de 2026 — Servicio de descarga compartido para 0.2
+
+- `download_service.download_release` ahora proporciona la operación común para CLI y GUI. Devuelve
+  ruta, tamaño y estado de verificación SHA-256; los eventos `DownloadProgress` contienen bytes
+  recibidos, total conocido y velocidad, además de una fracción calculada cuando hay total.
+- `fetch.download_file` admite un callback de progreso y cancelación cooperativa entre bloques. La
+  CLI sigue usando el servicio con salida de terminal y conserva `.part` para su reanudación. El uso
+  directo del servicio borra el parcial tanto al cancelar como ante errores, según el flujo acordado
+  para la GUI. Si el llamador no conoce el tamaño, el servicio consulta el valor exacto y verifica el
+  límite configurado antes de pedir el SHA o iniciar la transferencia.
+- Se añadieron pruebas para el progreso, cancelación antes y durante la transferencia, limpieza de
+  parciales por la GUI y conservación para reanudar. Las pruebas que usan el espejo localhost
+  requieren permiso de red local; la primera ejecución en sandbox quedó bloqueada. Tras corregir una
+  aserción del evento inicial de cero, se añadieron casos de tamaño exacto y límite configurado. La
+  suite completa pasó con `98 passed`; `doctor` y `git diff --check` también pasaron.
+- Queda pendiente descubrir las descargas ya presentes en la carpeta local y construir la cola/GUI.
+
+## 19 de diciembre de 2026 — Inicio del catálogo para 0.2
+
+- Confirmado: durante el desarrollo se usará Python; la distribución final será un ejecutable
+  autónomo de un solo archivo por sistema operativo. Las descargas de la GUI irán en una cola FIFO,
+  con una sola transferencia activa.
+- `sources/zim.py` ahora puede analizar el índice global de Kiwix y quedarse con la edición más
+  reciente de `nopic` o `mini` por idioma; el índice aporta una etiqueta de tamaño aproximada, mientras
+  que la descarga debe consultar el tamaño exacto antes de iniciarse. Una consulta sirve el catálogo,
+  en lugar de lanzar un `HEAD` por cada idioma. El índice público confirma las columnas de fecha y
+  tamaño y nombres como `en-simple` y `be-tarask`.
+- Se corrigió el mapeo de códigos con guion al nombre del archivo (por ejemplo `be-tarask`) y se
+  añadieron pruebas simuladas. `tests/test_zim_source.py` y `tests/test_naming.py`: `20 passed`.
+- Entorno local: Python 3.13.5 y `libzim` 4.1.0. Al comprobarlo, Tkinter faltaba en Debian 13/WSL;
+  el usuario instaló el paquete del sistema y confirmó que ya funciona.
+- Decisión confirmada: en la GUI 0.2, cancelar, cerrar normalmente o fallar elimina el `.part`; al
+  cerrar se vacía la cola. No se persisten parciales ni cola, ni habrá pausa/reanudación explícita.
+  La reanudación existente de la CLI 0.1 se conserva.
+
+## 19 de diciembre de 2026 — Caché y nombres del catálogo
+
+- `sources/catalog.py` persiste el catálogo `nopic`/`mini` en la carpeta de caché del usuario
+  (XDG en Linux, LocalAppData en Windows). Usa una copia reciente durante 24 horas, ofrece refresco
+  explícito y, si falla la red, entrega la última copia con fecha/aviso; sin caché, da un error que
+  pide comprobar la conexión. La escritura del JSON es atómica y una caché inválida se descarta.
+- Los nombres EN/ES se consultan en una única llamada al API de MediaWiki por idioma de interfaz,
+  se cachean por separado y convierten `en-simple` a `simple`. Si no existe un nombre, se muestra el
+  código. El tamaño mostrado sigue siendo el redondeado por el índice; el servicio de descarga tendrá
+  que consultar el tamaño exacto antes de iniciar.
+- Tests nuevos usan respuestas simuladas y cubren caché reciente, refresco, fallback offline, JSON
+  corrupto y nombres localizados. La suite completa terminó con `89 passed`; `doctor` y
+  `git diff --check` pasaron. No se hicieron peticiones a Internet durante las pruebas.
+
+## 19 de diciembre de 2026 — Inicio de planificación de 0.2
+
+- El usuario confirmó la publicación de 0.1.0 y que la matriz GitHub Actions de Ubuntu 22.04/24.04 ×
+  Python 3.11/3.13 terminó en verde. La interfaz Tkinter de escritorio pasa a ser el objetivo de 0.2.
+- Se detectaron referencias de estado antiguas en README/ROADMAP; actualizar para indicar que 0.1 ya
+  está publicada. La guía de interfaz define tres pestañas y EN/ES, pero deja pendientes decisiones
+  de distribución y operación de descargas; el orden propuesto separa servicios, prototipo, conexión
+  de tareas y empaquetado nativo.
+- En Debian 13/WSL, `doctor` detecta Python 3.13.5 y `libzim` 4.1.0, pero `tkinter` no está instalado
+  ni en el intérprete base ni en `.venv`. Hace falta instalar el paquete Tcl/Tk de Debian antes de
+  ejecutar la GUI localmente; no bloquea el diseño ni las pruebas unitarias sin ventana.
+
 ## 18 de diciembre de 2026 — Inicio de preparación de release 0.1
 
 - Se creó `.github/workflows/tests.yml`: GitHub Actions ejecutará `pytest` con Python 3.11 y 3.13

@@ -6,7 +6,7 @@ import re
 _LANG_RE = re.compile(r"^[a-z][a-z0-9-]{1,15}$")
 
 # Código de idioma de Wikipedia -> código que usa Kiwix en el nombre del archivo ZIM.
-# Ej.: la Simple English Wikipedia es «wikipedia_en_simple_all_nopic_AAAA-MM.zim».
+# Ej.: Simple English usa «wikipedia_en-simple_all_nopic_AAAA-MM.zim».
 ZIM_LANG_ALIASES = {"simple": "en-simple"}
 
 
@@ -30,4 +30,4 @@ def zim_lang_code(lang: str) -> str:
     code = normalize_lang(lang)
     if code in ZIM_LANG_ALIASES:
         return ZIM_LANG_ALIASES[code]
-    return code.replace("-", "_")
+    return code

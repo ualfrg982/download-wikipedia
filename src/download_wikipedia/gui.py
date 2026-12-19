@@ -1,0 +1,558 @@
+"""Prototipo de escritorio Tkinter; las tablas usan datos de muestra."""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+import queue
+import re
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .config import AppConfig, default_download_dir, load_config, save_config
+from .library import LocalDownload, discover_downloads
+from .local_viewer import LocalViewerManager
+from .sources.catalog import (
+    CatalogSnapshot,
+    get_catalog,
+    get_language_names,
+    language_name,
+)
+from .sources.zim import FLAVORS
+
+TEXT: dict[str, dict[str, str]] = {
+    "en": {
+        "title": "Download Wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
+        "downloaded": "Downloaded", "language": "Interface language",
+        "folder": "Download folder", "browse": "Browse…", "description_title": "About",
+        "description": "Download a Wikipedia for offline reading. Choose a language and edition,\n"
+                       "then open the downloaded encyclopedia in your browser.",
+        "steps": "1. Choose the interface language and download folder.\n"
+                 "2. Select a Wikipedia in the catalogue.\n"
+                 "3. Open a completed download to read it offline.",
+        "sample": "Prototype: the rows below are sample data; download and open actions are not connected yet.",
+        "code": "Code", "name": "Language", "size": "Size", "edition": "Edition",
+        "flavor": "Variant", "action": "Status / action", "refresh": "Refresh list",
+        "download": "Download", "downloading": "Downloading…", "downloaded_status": "Downloaded",
+        "progress": "Progress", "date": "Downloaded", "open": "Open",
+        "refresh_downloads": "Refresh downloads",
+        "folder_title": "Choose download folder",
+        "intro_hint": "Your preferences are saved on this computer.",
+        "variant": "Variant", "loading": "Loading catalogue… showing sample rows.", "catalog_ready": "Catalogue ready.",
+        "catalog_error": "Could not load catalogue; showing sample rows. {error}",
+        "catalog_warning": "Showing cached catalogue: {warning}", "empty_downloads": "No local downloads found.",
+        "empty_variant": "No downloads match this variant.",
+        "incomplete": "Incomplete", "sample_action": "This action is not connected yet.",
+        "all": "All", "open_failed": "Could not open the local viewer: {error}",
+        "viewer_opened": "Opening the local Wikipedia in your browser.",
+        "delete_downloads": "Delete downloads",
+    },
+    "es": {
+        "title": "Download Wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
+        "downloaded": "Descargadas", "language": "Idioma de la interfaz",
+        "folder": "Carpeta de descargas", "browse": "Examinar…", "description_title": "Acerca del programa",
+        "description": "Descarga una Wikipedia para leerla sin conexión. Elige un idioma y una edición,\n"
+                       "y abre la enciclopedia descargada en el navegador.",
+        "steps": "1. Elige el idioma de la interfaz y la carpeta de descarga.\n"
+                 "2. Selecciona una Wikipedia del catálogo.\n"
+                 "3. Abre una descarga terminada para leerla sin conexión.",
+        "sample": "Prototipo: las filas son datos de muestra; las acciones de descarga y apertura aún no están conectadas.",
+        "code": "Código", "name": "Idioma", "size": "Tamaño", "edition": "Edición",
+        "flavor": "Variante", "action": "Estado / acción", "refresh": "Actualizar lista",
+        "download": "Descargar", "downloading": "Descargando…", "downloaded_status": "Descargada",
+        "progress": "Progreso", "date": "Descarga", "open": "Abrir",
+        "refresh_downloads": "Actualizar descargas",
+        "folder_title": "Elige la carpeta de descargas",
+        "intro_hint": "Tus preferencias se guardan en este equipo.",
+        "variant": "Variante", "loading": "Cargando catálogo… se muestran filas de ejemplo.", "catalog_ready": "Catálogo actualizado.",
+        "catalog_error": "No se pudo cargar el catálogo; se muestran filas de ejemplo. {error}",
+        "catalog_warning": "Se muestra el catálogo guardado en caché: {warning}", "empty_downloads": "No se encontraron descargas locales.",
+        "empty_variant": "No hay descargas de esta variante.",
+        "incomplete": "Incompleta", "sample_action": "Esta acción aún no está conectada.",
+        "all": "Todas", "open_failed": "No se pudo abrir el visor local: {error}",
+        "viewer_opened": "Abriendo la Wikipedia local en el navegador.",
+        "delete_downloads": "Eliminar descargas",
+    },
+}
+
+SAMPLE_WIKIPEDIAS = [
+    ("en", "English", "27.0 GB", "2026-10", "nopic", "Download"),
+    ("es", "Spanish", "12.0 GB", "2026-10", "nopic", "Download"),
+    ("simple", "Simple English", "0.5 GB", "2026-09", "mini", "Download"),
+    ("fr", "French", "24.1 GB", "2026-10", "nopic", "Download"),
+    ("de", "German", "22.7 GB", "2026-10", "nopic", "Download"),
+]
+def text_for(language: str) -> dict[str, str]:
+    """Devuelve las etiquetas traducidas, con inglés como alternativa."""
+    return TEXT.get(language, TEXT["en"])
+
+
+def format_size(size: int) -> str:
+    """Formatea bytes para las tablas locales."""
+    amount = float(size)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if amount < 1024 or unit == "TB":
+            return f"{amount:.1f} {unit}" if unit != "B" else f"{int(amount)} B"
+        amount /= 1024
+    return f"{amount:.1f} TB"
+
+
+def parse_size(value: str) -> float:
+    """Convierte tamaños mostrados o etiquetas Kiwix en bytes para ordenar."""
+    value = value.split("/", 1)[0].strip()
+    match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*([KMGTPE]?)(?:i?B)?\s*", value, re.IGNORECASE)
+    if not match:
+        return -1
+    amount = float(match.group(1).replace(",", "."))
+    unit = match.group(2).upper()
+    power = {"": 0, "K": 1, "M": 2, "G": 3, "T": 4, "P": 5, "E": 6}[unit]
+    return amount * 1024**power
+
+
+def catalog_rows(snapshot: CatalogSnapshot, names: dict[str, str], locale: str) -> list[tuple[str, ...]]:
+    """Convierte un snapshot de catálogo a filas localizadas para Treeview."""
+    return [
+        (release.lang.upper(), language_name(release.lang, locale, names),
+         format_size(parse_size(release.size_label)) if release.size_label else "—",
+         release.flavor, release.date)
+        for release in snapshot.releases
+    ]
+
+
+def combine_catalogs(snapshots: list[CatalogSnapshot]) -> CatalogSnapshot:
+    """Combina las cachés de variantes para la opción `all`."""
+    warnings = [snapshot.warning for snapshot in snapshots if snapshot.warning]
+    return CatalogSnapshot(
+        flavor="all",
+        releases=tuple(sorted(
+            (release for snapshot in snapshots for release in snapshot.releases),
+            key=lambda release: (release.lang, release.flavor),
+        )),
+        fetched_at=max(snapshot.fetched_at for snapshot in snapshots),
+        stale=any(snapshot.stale for snapshot in snapshots),
+        warning="; ".join(warnings),
+    )
+
+
+def format_download_date(value: str, locale: str) -> str:
+    """Presenta `downloaded_at` en el formato de fecha de la interfaz."""
+    if not value:
+        return ""
+    try:
+        date = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    return date.strftime("%b %d, %Y" if locale == "en" else "%d/%m/%Y")
+
+
+def sort_value(column: str, value: str, locale: str = "en") -> tuple[int, str | float]:
+    """Devuelve una clave numérica para tamaños y cronológica para fechas."""
+    if column == "size":
+        return (0, parse_size(value))
+    if column == "date":
+        if not value:
+            return (0, -1.0)
+        date_format = "%b %d, %Y" if locale == "en" else "%d/%m/%Y"
+        try:
+            return (0, datetime.strptime(value, date_format).timestamp())
+        except ValueError:
+            return (1, value.casefold())
+    return (1, value.casefold())
+
+
+def _sort_tree(tree: ttk.Treeview, column: str, reverse: bool, locale: str = "en") -> None:
+    rows = [(sort_value(column, tree.set(item, column), locale), item) for item in tree.get_children("")]
+    for index, (_, item) in enumerate(sorted(rows, reverse=reverse)):
+        tree.move(item, "", index)
+    tree.heading(column, command=lambda: _sort_tree(tree, column, not reverse, locale))
+
+
+def filter_downloads(entries: list[LocalDownload], flavor: str) -> list[LocalDownload]:
+    """Filtra la biblioteca por variante, conservando todas si se elige `all`."""
+    return entries if flavor == "all" else [entry for entry in entries if entry.flavor == flavor]
+
+
+class DesktopApp:
+    """Ventana de 0.2 con preferencias, catálogo y biblioteca local."""
+
+    def __init__(self, root: tk.Tk, settings_path: Path | str | None = None):
+        self.root = root
+        self.settings_path = settings_path
+        self.config = load_config(settings_path)
+        self.language_var = tk.StringVar(master=root, value=self.config.ui_language)
+        self.folder_var = tk.StringVar(value=self.config.download_dir)
+        self.catalog_flavor = "all"
+        self.flavor_var = tk.StringVar(master=root, value=text_for(self.config.ui_language)["all"])
+        self.download_variant = "all"
+        self.catalog_events: queue.Queue[tuple[int, CatalogSnapshot | None, dict[str, str], str]] = queue.Queue()
+        self.viewer_events: queue.Queue[tuple[bool, str]] = queue.Queue()
+        self.viewer_manager = LocalViewerManager()
+        self.viewer_events: queue.Queue[tuple[bool, str]] = queue.Queue()
+        self.viewer_manager = LocalViewerManager()
+        self.catalog_generation = 0
+        self.catalog_snapshot: CatalogSnapshot | None = None
+        self.language_names: dict[str, str] = {}
+        self.local_downloads: list[LocalDownload] = []
+        self._build()
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._refresh_downloaded()
+        self._start_catalog_load()
+        self.root.after(100, self._poll_catalog)
+
+    @property
+    def labels(self) -> dict[str, str]:
+        return text_for(self.config.ui_language)
+
+    def _build(self) -> None:
+        labels = self.labels
+        self.root.title(labels["title"])
+        self.root.minsize(760, 480)
+        for child in self.root.winfo_children():
+            child.destroy()
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(fill="both", expand=True, padx=10, pady=10)
+        self.intro_tab = ttk.Frame(self.notebook, padding=18)
+        self.wikipedias_tab = ttk.Frame(self.notebook, padding=12)
+        self.downloaded_tab = ttk.Frame(self.notebook, padding=12)
+        self.notebook.add(self.intro_tab, text=labels["intro"])
+        self.notebook.add(self.wikipedias_tab, text=labels["wikipedias"])
+        self.notebook.add(self.downloaded_tab, text=labels["downloaded"])
+        self._build_intro()
+        self._build_wikipedias()
+        self._build_downloaded()
+
+    def _build_intro(self) -> None:
+        labels = self.labels
+        tab = self.intro_tab
+        tab.columnconfigure(1, weight=1)
+        ttk.Label(tab, text=labels["language"]).grid(row=0, column=0, sticky="w", pady=8)
+        language = ttk.Combobox(
+            tab, state="readonly", width=18, values=("English", "Español"),
+        )
+        language.current(0 if self.config.ui_language == "en" else 1)
+        language.grid(row=0, column=1, sticky="w", padx=(14, 0), pady=8)
+        language.bind("<<ComboboxSelected>>", self._language_changed)
+        ttk.Label(tab, text=labels["folder"]).grid(row=1, column=0, sticky="w", pady=8)
+        folder_entry = ttk.Entry(tab, textvariable=self.folder_var)
+        folder_entry.grid(
+            row=1, column=1, sticky="ew", padx=(14, 8), pady=8,
+        )
+        folder_entry.bind("<FocusOut>", lambda _event: self._folder_changed())
+        folder_entry.bind("<Return>", lambda _event: self._folder_changed())
+        ttk.Button(tab, text=labels["browse"], command=self._browse).grid(row=1, column=2, pady=8)
+        ttk.Separator(tab).grid(row=2, column=0, columnspan=3, sticky="ew", pady=18)
+        ttk.Label(tab, text=labels["description_title"], font=("TkDefaultFont", 12, "bold")).grid(
+            row=3, column=0, columnspan=3, sticky="w", pady=(0, 8),
+        )
+        ttk.Label(tab, text=labels["description"], justify="left", wraplength=680).grid(
+            row=4, column=0, columnspan=3, sticky="w", pady=(0, 12),
+        )
+        ttk.Label(tab, text=labels["steps"], justify="left", wraplength=680).grid(
+            row=5, column=0, columnspan=3, sticky="w", pady=(0, 12),
+        )
+        ttk.Label(tab, text=labels["intro_hint"], foreground="#555555").grid(
+            row=6, column=0, columnspan=3, sticky="w",
+        )
+
+    def _build_wikipedias(self) -> None:
+        labels = self.labels
+        tab = self.wikipedias_tab
+        tab.columnconfigure(0, weight=1)
+        tab.rowconfigure(1, weight=1)
+        toolbar = ttk.Frame(tab)
+        toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        toolbar.columnconfigure(3, weight=1)
+        ttk.Label(toolbar, text=labels["variant"]).grid(row=0, column=0, sticky="w")
+        flavor_values = (labels["all"], *FLAVORS)
+        flavor = ttk.Combobox(toolbar, state="readonly", width=9, values=flavor_values, textvariable=self.flavor_var)
+        shown_flavor = labels["all"] if self.catalog_flavor == "all" else self.catalog_flavor
+        self.flavor_var.set(shown_flavor)
+        flavor.grid(row=0, column=1, padx=(8, 14), sticky="w")
+        flavor.bind("<<ComboboxSelected>>", self._catalog_variant_changed)
+        self.catalog_status = ttk.Label(toolbar, text=labels["loading"], wraplength=650)
+        self.catalog_status.grid(row=0, column=3, sticky="w")
+        ttk.Button(toolbar, text=labels["refresh"], command=self._refresh).grid(
+            row=0, column=4, sticky="e", padx=(10, 0),
+        )
+        columns = ("code", "name", "size", "flavor", "edition", "action")
+        self.wiki_tree = ttk.Treeview(tab, columns=columns, show="headings", height=12)
+        widths = {"code": 75, "name": 190, "size": 115, "edition": 100, "flavor": 90, "action": 145}
+        for column, key in zip(columns, ("code", "name", "size", "flavor", "edition", "action")):
+            self.wiki_tree.heading(
+                column, text=labels[key],
+                command=lambda c=column: _sort_tree(self.wiki_tree, c, False, self.config.ui_language),
+            )
+            self.wiki_tree.column(column, width=widths[column], anchor="w")
+        self.wiki_tree.grid(row=1, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(tab, orient="vertical", command=self.wiki_tree.yview)
+        scrollbar.grid(row=1, column=1, sticky="ns")
+        self.wiki_tree.configure(yscrollcommand=scrollbar.set)
+        self.wiki_tree.bind("<ButtonRelease-1>", self._wiki_action)
+        if self.catalog_snapshot is None:
+            self._fill_wikipedias()
+        else:
+            self._render_catalog()
+
+    def _fill_wikipedias(self) -> None:
+        labels = self.labels
+        for item in self.wiki_tree.get_children(""):
+            self.wiki_tree.delete(item)
+        names_es = {"English": "inglés", "Spanish": "español", "Simple English": "inglés sencillo",
+                    "French": "francés", "German": "alemán"}
+        for code, name, size, edition, flavor, _action in SAMPLE_WIKIPEDIAS:
+            localized_name = name if self.config.ui_language == "en" else names_es.get(name, name)
+            status = labels["download"]
+            self.wiki_tree.insert("", "end", values=(code.upper(), localized_name, size, flavor, edition, status))
+
+    def _build_downloaded(self) -> None:
+        labels = self.labels
+        tab = self.downloaded_tab
+        tab.columnconfigure(0, weight=1)
+        tab.rowconfigure(1, weight=1)
+        filter_bar = ttk.Frame(tab)
+        filter_bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        ttk.Label(filter_bar, text=labels["variant"]).pack(side="left")
+        variant_filter = ttk.Combobox(
+            filter_bar, state="readonly", width=10,
+            values=(labels["all"], *FLAVORS),
+        )
+        variant_filter.set(labels["all"] if self.download_variant == "all" else self.download_variant)
+        variant_filter.pack(side="left", padx=(8, 0))
+        variant_filter.bind("<<ComboboxSelected>>", self._download_filter_changed)
+        columns = ("code", "name", "size", "flavor", "date", "action")
+        self.downloaded_tree = ttk.Treeview(tab, columns=columns, show="headings", height=12)
+        keys = ("code", "name", "size", "flavor", "date", "action")
+        widths = (85, 200, 155, 90, 140, 130)
+        for column, key, width in zip(columns, keys, widths):
+            self.downloaded_tree.heading(
+                column, text=labels[key],
+                command=lambda c=column: _sort_tree(self.downloaded_tree, c, False, self.config.ui_language),
+            )
+            self.downloaded_tree.column(column, width=width, anchor="w")
+        self.downloaded_tree.grid(row=1, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(tab, orient="vertical", command=self.downloaded_tree.yview)
+        scrollbar.grid(row=1, column=1, sticky="ns")
+        self.downloaded_tree.configure(yscrollcommand=scrollbar.set)
+        self.downloaded_tree.bind("<ButtonRelease-1>", self._download_action)
+        self._render_downloads()
+        ttk.Button(filter_bar, text=labels["delete_downloads"], state="disabled").pack(
+            side="right", padx=(8, 0),
+        )
+        ttk.Button(filter_bar, text=labels["refresh_downloads"], command=self._refresh_downloaded).pack(
+            side="right",
+        )
+
+    def _save(self) -> None:
+        self.config = AppConfig(self.config.ui_language, self.folder_var.get())
+        try:
+            save_config(self.config, self.settings_path)
+        except OSError as error:
+            messagebox.showerror(self.labels["title"], str(error), parent=self.root)
+
+    def _language_changed(self, event: Any) -> None:
+        combo = event.widget
+        self.config = AppConfig("es" if combo.get() == "Español" else "en", self.folder_var.get())
+        self.language_var.set(self.config.ui_language)
+        self._save()
+        self._build()
+        self._refresh_downloaded()
+        self._start_catalog_load()
+
+    def _browse(self) -> None:
+        selected = filedialog.askdirectory(
+            title=self.labels["folder_title"], initialdir=self.folder_var.get() or str(default_download_dir()),
+        )
+        if selected:
+            self.folder_var.set(selected)
+            self._save()
+            self._refresh_downloaded()
+
+    def _refresh(self) -> None:
+        self._start_catalog_load(refresh=True)
+
+    def _folder_changed(self) -> None:
+        self._save()
+        self._refresh_downloaded()
+
+    def _refresh_downloaded(self) -> None:
+        self.local_downloads = discover_downloads(self.folder_var.get())
+        self._render_downloads()
+
+    def _render_downloads(self) -> None:
+        if not hasattr(self, "downloaded_tree"):
+            return
+        labels = self.labels
+        for item in self.downloaded_tree.get_children(""):
+            self.downloaded_tree.delete(item)
+        entries = filter_downloads(self.local_downloads, self.download_variant)
+        if not entries:
+            message = labels["empty_downloads"] if not self.local_downloads else labels["empty_variant"]
+            self.downloaded_tree.insert("", "end", values=("", message, "", "", "", ""))
+            return
+        for entry in entries:
+            name = self.language_names.get(entry.lang, entry.lang)
+            if entry.status == "partial":
+                size = f"{format_size(entry.size_bytes)} / —"
+                action = labels["incomplete"]
+                date = ""
+            else:
+                size = format_size(entry.size_bytes)
+                action = labels["open"]
+                date = format_download_date(entry.downloaded_at, self.config.ui_language)
+            self.downloaded_tree.insert(
+                "", "end", iid=f"{entry.lang}:{entry.flavor}",
+                values=(entry.lang.upper(), name, size, entry.flavor, date, action),
+            )
+
+    def _start_catalog_load(self, refresh: bool = False) -> None:
+        self.catalog_generation += 1
+        generation = self.catalog_generation
+        flavor = self.catalog_flavor
+        locale = self.config.ui_language
+        if hasattr(self, "catalog_status"):
+            self.catalog_status.configure(text=self.labels["loading"])
+        if self.catalog_snapshot is not None and self.catalog_snapshot.flavor != flavor:
+            self.catalog_snapshot = None
+            if hasattr(self, "wiki_tree"):
+                self._fill_wikipedias()
+
+        def load() -> None:
+            try:
+                if flavor == "all":
+                    snapshots = [get_catalog(item, refresh=refresh) for item in FLAVORS]
+                    snapshot = combine_catalogs(snapshots)
+                else:
+                    snapshot = get_catalog(flavor, refresh=refresh)
+                try:
+                    names_snapshot = get_language_names(locale, refresh=refresh)
+                    names = names_snapshot.names
+                    warning = snapshot.warning or names_snapshot.warning
+                except Exception as error:  # noqa: BLE001 - los códigos son un fallback aceptable
+                    names = {}
+                    warning = f"{snapshot.warning} {error}".strip()
+                self.catalog_events.put((generation, snapshot, names, warning))
+            except Exception as error:  # noqa: BLE001 - se presenta en la interfaz
+                self.catalog_events.put((generation, None, {}, str(error)))
+
+        threading.Thread(target=load, name="wikipedia-catalog", daemon=True).start()
+
+    def _poll_catalog(self) -> None:
+        try:
+            while True:
+                generation, snapshot, names, warning = self.catalog_events.get_nowait()
+                if generation != self.catalog_generation:
+                    continue
+                if snapshot is None:
+                    self.catalog_status.configure(
+                        text=self.labels["catalog_error"].format(error=warning),
+                    )
+                    continue
+                self.catalog_snapshot = snapshot
+                self.language_names = names
+                self._render_catalog()
+                self._render_downloads()
+                status = (
+                    self.labels["catalog_warning"].format(warning=warning)
+                    if warning else self.labels["catalog_ready"]
+                )
+                self.catalog_status.configure(text=status)
+        except queue.Empty:
+            pass
+        try:
+            while True:
+                succeeded, detail = self.viewer_events.get_nowait()
+                if not succeeded:
+                    messagebox.showerror(
+                        self.labels["title"],
+                        self.labels["open_failed"].format(error=detail),
+                        parent=self.root,
+                    )
+        except queue.Empty:
+            pass
+        self.root.after(100, self._poll_catalog)
+
+    def _render_catalog(self) -> None:
+        if self.catalog_snapshot is None or not hasattr(self, "wiki_tree"):
+            return
+        labels = self.labels
+        rows = catalog_rows(self.catalog_snapshot, self.language_names, self.config.ui_language)
+        for item in self.wiki_tree.get_children(""):
+            self.wiki_tree.delete(item)
+        local = {(entry.lang, entry.flavor): entry.status for entry in self.local_downloads}
+        for release, row in zip(self.catalog_snapshot.releases, rows):
+            local_status = local.get((release.lang, release.flavor))
+            if local_status == "downloaded":
+                status = labels["downloaded_status"]
+            elif local_status == "partial":
+                status = labels["incomplete"]
+            else:
+                status = labels["download"]
+            iid = f"{release.lang}:{release.flavor}"
+            self.wiki_tree.insert(
+                "", "end", iid=iid,
+                values=(row[0], row[1], row[2], row[3], row[4], status),
+            )
+
+    def _catalog_variant_changed(self, event: Any) -> None:
+        self.catalog_flavor = "all" if event.widget.get() == self.labels["all"] else event.widget.get()
+        self._start_catalog_load()
+
+    def _download_filter_changed(self, event: Any) -> None:
+        self.download_variant = "all" if event.widget.get() == self.labels["all"] else event.widget.get()
+        self._render_downloads()
+
+    def _wiki_action(self, event: Any) -> None:
+        tree = event.widget
+        row = tree.identify_row(event.y)
+        if not row or tree.identify_column(event.x) != f"#{len(tree['columns'])}":
+            return
+        if ":" not in row:
+            messagebox.showinfo(self.labels["title"], self.labels["sample_action"], parent=self.root)
+            return
+        lang, flavor = row.split(":", 1)
+        entry = next((
+            local for local in self.local_downloads
+            if local.lang == lang and local.flavor == flavor and local.status == "downloaded"
+        ), None)
+        if entry:
+            self.notebook.select(self.downloaded_tab)
+            item_id = f"{lang}:{flavor}"
+            self.downloaded_tree.selection_set(item_id)
+            self.downloaded_tree.see(item_id)
+        else:
+            messagebox.showinfo(self.labels["title"], self.labels["sample_action"], parent=self.root)
+
+    def _download_action(self, event: Any) -> None:
+        tree = event.widget
+        row = tree.identify_row(event.y)
+        if not row or tree.identify_column(event.x) != f"#{len(tree['columns'])}":
+            return
+        entry = next((item for item in self.local_downloads if f"{item.lang}:{item.flavor}" == row), None)
+        if entry is None or entry.status != "downloaded" or entry.zim_path is None:
+            return
+
+        def open_viewer() -> None:
+            try:
+                self.viewer_manager.open(entry.zim_path)
+            except Exception as error:  # noqa: BLE001 - se informa en el hilo de Tk
+                self.viewer_events.put((False, str(error)))
+            else:
+                self.viewer_events.put((True, ""))
+
+        threading.Thread(target=open_viewer, name=f"open-wikipedia-{entry.lang}", daemon=True).start()
+
+    def _on_close(self) -> None:
+        self.viewer_manager.close()
+        self.root.destroy()
+
+
+def main() -> None:
+    root = tk.Tk()
+    DesktopApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

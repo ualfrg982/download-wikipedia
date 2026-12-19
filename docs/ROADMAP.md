@@ -72,8 +72,8 @@ descarga pequeña real y servirla desde SQLite.
 - [x] Completar README de usuario e incluir una captura real del visor.
 - [x] Licencia MIT añadida en `LICENSE`, con titular alineado al usuario del repositorio.
 - [x] CI inicial de GitHub Actions con `pytest` para Python 3.11 y 3.13 (el usuario confirmó verde).
-- [ ] Matriz CI con Ubuntu 22.04/24.04, Python 3.11/3.13 y comprobación `pipx install .` en cada
-      combinación. El workflow está actualizado localmente; falta subirlo y confirmar verde.
+- [x] Matriz CI con Ubuntu 22.04/24.04, Python 3.11/3.13 y comprobación `pipx install .` en cada
+      combinación. Confirmada en verde en GitHub.
 - [x] Instalar con `pipx` desde el checkout en Debian 13/WSL2.
 - [x] Subcomando `update`: comparar `manifest.json` con la última edición disponible y descargar
       la nueva sin borrar la edición anterior; el manifiesto cambia al completar la descarga.
@@ -81,13 +81,47 @@ descarga pequeña real y servirla desde SQLite.
 - [x] Preparar notas de versión 0.1.0: [`RELEASE-NOTES-0.1.0.md`](RELEASE-NOTES-0.1.0.md).
 - [x] Preparar wheel/sdist de 0.1 sin módulos de `crawl`, comprobar sus metadatos y SHA-256 en
       [`Releases/Release 0.1`](../Releases/Release%200.1/RELEASE-CONTENTS.md).
-- [ ] Confirmar en GitHub la matriz CI actualizada y publicar `0.1.0`.
+- [x] Confirmar en GitHub la matriz CI actualizada y publicar `0.1.0`.
 
 ## Versión 0.2
 
-- [ ] Retomar el backend `crawl`; comprobar una descarga pequeña real, reanudación, contenido servido
-      desde SQLite y comportamiento del visor antes de publicarlo.
-- [ ] Diseñar e implementar la interfaz gráfica descrita en [`INTERFAZ-USUARIO.md`](INTERFAZ-USUARIO.md).
+- [ ] Confirmar arquitecturas y versiones concretas de Windows/Linux objetivo para compilar los
+      ejecutables autónomos.
+- [ ] Verificar Tkinter y `libzim` en los entornos objetivo; CI actual cubre Ubuntu, no Windows.
+- [x] Confirmar ejecutable autónomo de un solo archivo por sistema operativo; Python se usará durante
+      el desarrollo y cada binario se construirá en su sistema objetivo.
+- [x] Confirmar una descarga activa a la vez; selecciones adicionales esperan en una cola FIFO.
+      Al cerrar/cancelar se elimina el `.part` y se descarta la cola; no habrá persistencia ni
+      pausa/reanudación explícita en 0.2.
+- [x] Añadir parser del índice global Kiwix: selecciona la edición más reciente por idioma/variante
+      y captura la etiqueta de tamaño con una sola respuesta del catálogo.
+- [x] Completar catálogo con caché persistente de 24 h, refresco manual/fallback offline y nombres
+      localizados EN/ES; usar el código como alternativa si falta una traducción.
+- [x] Extraer el servicio de descarga compartido por CLI/GUI, con progreso estructurado y
+      cancelación cooperativa; la política de GUI elimina el `.part` y la CLI conserva reanudación.
+- [x] Implementar descubrimiento de descargas completas y `.part` en la biblioteca local, validar
+      manifiestos/rutas y presentar los resultados en Descargadas.
+- [x] Implementar configuración persistente en XDG (Linux) / AppData (Windows) para el idioma de
+      interfaz y carpeta de descargas; crear prototipo Tkinter con tres pestañas, localización EN/ES,
+      ordenación básica y datos sintéticos.
+- [x] Conectar a la GUI el catálogo real y los nombres EN/ES con caché, carga en trabajador y
+      actualización manual; conservar filas de muestra si no hay catálogo disponible.
+- [x] Conectar la acción Abrir de Descargadas al visor local: iniciar servidor en puerto libre,
+      esperar a que responda, abrir el navegador y reutilizar el servidor por edición.
+- [x] Ordenar tamaños numéricamente, presentar sus unidades igual en ambas pestañas y ordenar las
+      fechas cronológicamente; colocar Variante antes de Edición y añadir el filtro en Descargadas.
+- [x] Añadir la variante `all` al selector de Wikipedias (selección predeterminada), mover Actualizar
+      lista a la barra superior y añadir Eliminar descargas deshabilitado como marcador visual.
+- [ ] Conectar descargas desde el catálogo a la cola, reflejar progreso/estados y permitir cancelar;
+      al cerrar, vaciar la cola y borrar el parcial activo. Cubrir cola serial, eventos, cancelación,
+      limpieza y escritura de manifiesto con pruebas sin Internet.
+- [ ] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
+      Wikipedia elegida y habilitar el botón marcador. Añadir pruebas para cancelación de parciales
+      y protección de archivos ajenos.
+- [ ] Empaquetar lanzadores nativos para los sistemas acordados y validar visualmente en Linux y
+      Windows.
+- [ ] Retomar el backend `crawl` aplazado: validar una descarga pequeña real, reanudación, contenido
+      servido desde SQLite y decidir si vuelve a la CLI o se mantiene fuera de alcance.
 
 La interfaz gráfica descrita en `INTERFAZ-USUARIO.md` queda para la versión 0.2; no forma parte
 del alcance de la primera release.
