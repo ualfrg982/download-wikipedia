@@ -213,3 +213,11 @@ de [`ROADMAP.md`](ROADMAP.md).
 - Se generaron wheel y sdist de prueba en `/tmp/download-wikipedia-release-check/`; los metadatos
   reportan `download-wikipedia 0.1.0`, Python ≥3.11 y MIT, e incluyen `LICENSE`. No se añadieron
   artefactos generados al repositorio. La matriz CI sigue pendiente de subir y verificar.
+
+## Alcance de 0.1 — aplazamiento de crawl
+
+- Se decidió reservar `crawl` para 0.2. En la 0.1 la CLI ya no acepta `--mode crawl`, `--category` ni
+  `--depth`; `serve` solo admite ZIM y el visor rechaza fuentes SQLite. La implementación queda en
+  el árbol para retomarla después de validar contenido real.
+- README, notas de versión y hoja de ruta actualizados. La validación real de crawl pasa a las tareas
+  de 0.2; las pruebas mantienen cubierto el código interno ya desarrollado.

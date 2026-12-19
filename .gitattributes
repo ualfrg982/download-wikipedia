@@ -1,0 +1,8 @@
+# Mantener los módulos de crawl en el repositorio, pero fuera de los archivos fuente de 0.1.
+src/download_wikipedia/sources/crawl.py export-ignore
+src/download_wikipedia/sources/sqlite_store.py export-ignore
+tests/test_crawl.py export-ignore
+tests/test_crawl_store.py export-ignore
+
+# Los artefactos preparados se adjuntan por separado y no deben anidarse en el archivo fuente.
+Releases/** export-ignore

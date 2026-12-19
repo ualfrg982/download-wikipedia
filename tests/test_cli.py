@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from download_wikipedia import cli
 from tests.conftest import publish
 
@@ -43,49 +45,19 @@ def test_invalid_language(tmp_path, capsys):
     assert run("download", "--lang", "../x", "--dest", str(tmp_path)) == 1
 
 
-def test_crawl_mode_runs_and_uses_sqlite_destination(monkeypatch, tmp_path, capsys):
-    from download_wikipedia.sources import crawl
-
-    calls = {}
-    result = crawl.CrawlDownloadResult(total=2, downloaded=2, failed=0)
-
-    def fake_run(lang, database, *, progress, categories=None, depth=1):
-        calls.update(lang=lang, database=database, progress=progress, categories=categories, depth=depth)
-        progress(2, 2)
-        return result
-
-    monkeypatch.setattr(crawl, "run", fake_run)
-
-    assert run("download", "--lang", "es", "--mode", "crawl", "--dest", str(tmp_path), "--yes") == 0
-    assert calls["lang"] == "es"
-    assert calls["database"] == tmp_path.resolve() / "WIKIPEDIA_ES" / "crawl.sqlite3"
-    assert "Descargadas: 2; con error: 0." in capsys.readouterr().out
+@pytest.mark.parametrize("options", [["--mode", "crawl"], ["--category", "Physics"], ["--depth", "1"]])
+def test_release_cli_does_not_expose_crawl(options):
+    with pytest.raises(SystemExit) as error:
+        run("download", "--lang", "en", *options)
+    assert error.value.code == 2
 
 
-def test_crawl_mode_dry_run_does_not_create_database(tmp_path, capsys):
-    destination = tmp_path / "wikis"
-    assert run(
-        "download", "--lang", "es", "--mode", "crawl", "--dest", str(destination), "--dry-run"
-    ) == 0
-    assert not destination.exists()
-    assert "dry-run" in capsys.readouterr().out
+def test_release_cli_does_not_accept_sqlite_as_serve_source(tmp_path):
+    from download_wikipedia.cli import _find_zim
 
-
-def test_crawl_mode_accepts_repeated_categories_and_depth(monkeypatch, tmp_path):
-    from download_wikipedia.sources import crawl
-
-    calls = {}
-    monkeypatch.setattr(crawl, "run", lambda lang, database, **kwargs: (
-        calls.update(lang=lang, database=database, **kwargs), crawl.CrawlDownloadResult(0, 0, 0)
-    )[1])
-    assert run("download", "--lang", "es", "--mode", "crawl", "--category", "Física",
-               "--category", "Historia", "--depth", "0", "--dest", str(tmp_path), "--yes") == 0
-    assert calls["categories"] == ["Física", "Historia"]
-    assert calls["depth"] == 0
-
-
-def test_depth_requires_crawl_category(tmp_path):
-    assert run("download", "--lang", "es", "--depth", "2", "--dry-run", "--dest", str(tmp_path)) == 1
+    database = tmp_path / "crawl.sqlite3"
+    database.touch()
+    assert _find_zim(database) is None
 
 
 def _write_zim_manifest(folder, filename, release_date):

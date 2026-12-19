@@ -31,53 +31,6 @@ def cmd_download(args: argparse.Namespace) -> int:
     except ValueError as e:
         return _err(str(e))
 
-    if args.mode != "crawl" and (args.category or args.depth is not None):
-        return _err("--category y --depth solo se pueden usar junto con --mode crawl.")
-    if not args.category and args.depth is not None:
-        return _err("--depth requiere al menos una opción --category.")
-
-    if args.mode == "crawl":
-        from .sources import crawl
-
-        crawl_folder = Path(args.dest).expanduser().resolve() / output_name(lang)
-        database = crawl_folder / "crawl.sqlite3"
-        print(f"Idioma:    {lang}")
-        print(f"Destino:   {database}")
-        if args.category:
-            print(f"Categorías: {', '.join(args.category)} (profundidad: {args.depth if args.depth is not None else 1})")
-        else:
-            print("Categorías: todas las páginas del espacio principal")
-        print("Modo:      crawl (HTML renderizado por la API de Wikipedia)")
-        if args.dry_run:
-            print("(--dry-run: no se contacta la API ni se crea la base de datos)")
-            return 0
-        if not args.yes and sys.stdin.isatty():
-            if input("Se enumerarán y descargarán los artículos disponibles. ¿Continuar? [s/N] ").strip().lower() not in ("s", "si", "sí", "y", "yes"):
-                print("Cancelado.")
-                return 0
-
-        crawl_folder.mkdir(parents=True, exist_ok=True)
-
-        def show_progress(done: int, total: int) -> None:
-            print(f"\rPáginas procesadas: {done}/{total}", end="", flush=True)
-
-        try:
-            result = crawl.run(
-                lang, database, progress=show_progress,
-                categories=args.category, depth=args.depth if args.depth is not None else 1,
-            )
-        except (ValueError, RuntimeError, OSError) as e:
-            print(file=sys.stderr)
-            return _err(str(e))
-        if result.total:
-            print()
-        print(f"Descargadas: {result.downloaded}; con error: {result.failed}.")
-        if result.failed:
-            print("Vuelve a ejecutar el mismo comando para reintentar las páginas fallidas.", file=sys.stderr)
-            return 1
-        print(f"\nListo: {crawl_folder}\nPara consultarla:  download-wikipedia serve {crawl_folder}")
-        return 0
-
     dest = Path(args.dest).expanduser().resolve()
     folder = dest / output_name(lang)
     try:
@@ -133,7 +86,7 @@ def cmd_download(args: argparse.Namespace) -> int:
 # -- serve ------------------------------------------------------------------
 def _find_zim(target: Path) -> Path | None:
     if target.is_file():
-        return target if target.suffix.lower() in {".zim", ".sqlite", ".sqlite3", ".db"} else None
+        return target if target.suffix.lower() == ".zim" else None
     if target.is_dir():
         manifest = read_manifest(target)
         if manifest and (target / manifest["zim_file"]).is_file():
@@ -141,17 +94,13 @@ def _find_zim(target: Path) -> Path | None:
         found = sorted(target.glob("*.zim"))
         if found:
             return found[0]
-        for name in ("crawl.sqlite3", "crawl.sqlite", "crawl.db"):
-            database = target / name
-            if database.is_file():
-                return database
     return None
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
     zim_path = _find_zim(Path(args.path).expanduser())
     if zim_path is None:
-        return _err(f"No encuentro ningún .zim ni base crawl en {args.path}. Pasa la carpeta WIKIPEDIA_XX o un archivo compatible.")
+        return _err(f"No encuentro ningún archivo .zim en {args.path}. Pasa una carpeta WIKIPEDIA_XX o un archivo .zim.")
     from .server import serve_forever
 
     try:
@@ -288,10 +237,6 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("download", help="descargar la Wikipedia de un idioma")
     d.add_argument("--lang", required=True, help="código de idioma de Wikipedia: es, en, fr, simple...")
     d.add_argument("--dest", default=".", help="directorio donde se crea WIKIPEDIA_<IDIOMA> (por defecto, el actual)")
-    d.add_argument("--mode", choices=("zim", "crawl"), default="zim")
-    d.add_argument("--category", action="append", help="categoría de Wikipedia para limitar crawl (repetible)")
-    d.add_argument("--depth", type=int,
-                   help="niveles de subcategorías incluidos por crawl (0 = solo categorías indicadas)")
     d.add_argument("--yes", "-y", action="store_true", help="no pedir confirmación")
     d.add_argument("--dry-run", action="store_true", help="mostrar qué se haría sin descargar")
     common(d)

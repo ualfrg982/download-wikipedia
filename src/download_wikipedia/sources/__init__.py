@@ -1,1 +1,1 @@
-"""Backends de descarga: `zim` (por defecto) y utilidades parciales de `crawl`."""
+"""Backends de contenido; la versión 0.1 ofrece el formato ZIM."""

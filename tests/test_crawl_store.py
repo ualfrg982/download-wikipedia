@@ -1,6 +1,6 @@
 import json
-import threading
-import urllib.request
+
+import pytest
 
 from download_wikipedia.sources.sqlite_store import CrawlStore
 
@@ -54,30 +54,8 @@ def test_stored_content_supports_paged_suggestions(tmp_path):
     assert content.suggest_page("Article", 2, 2) == ([ ("Article C", "Article C") ], False)
 
 
-def test_sqlite_store_is_served_by_the_local_viewer(tmp_path):
+def test_release_viewer_rejects_sqlite_source(tmp_path):
     from download_wikipedia.server import create_server
 
-    database = tmp_path / "crawl.sqlite3"
-    store = CrawlStore(database)
-    store.add_page("Offline Article", b"<html><body>Offline content</body></html>")
-    import sqlite3
-
-    with sqlite3.connect(database) as db:
-        db.execute("INSERT INTO crawl_state (id, lang) VALUES (1, 'es')")
-
-    server = create_server(database, "127.0.0.1", 0)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        url = f"http://127.0.0.1:{server.server_address[1]}/wiki/Offline_Article"
-        with urllib.request.urlopen(url) as response:
-            assert response.status == 200
-            assert b"Offline content" in response.read()
-        suggest_url = f"http://127.0.0.1:{server.server_address[1]}/api/suggest?q=Offline"
-        with urllib.request.urlopen(suggest_url) as response:
-            assert json.loads(response.read()) == [
-                {"title": "Offline Article", "url": "/wiki/Offline%20Article"}
-            ]
-    finally:
-        server.shutdown()
-        server.server_close()
+    with pytest.raises(ValueError, match="solo puede servir archivos ZIM"):
+        create_server(tmp_path / "crawl.sqlite3", "127.0.0.1", 0)

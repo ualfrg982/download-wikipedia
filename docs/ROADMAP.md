@@ -48,7 +48,7 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 - [x] Botón de información con la fecha de la copia y botón para abrir la página actual en Wikipedia.
       El ZIM no conserva la fecha individual de revisión; el visor lo aclara y muestra la fecha del archivo.
 
-## Fase 4 — Modo `crawl` (opcional)
+## Fase 4 — Modo `crawl` (aplazado a 0.2)
 
 - [x] Enumerar títulos con `list=allpages` (paginando con `continue`).
       `sources/crawl.py` ya expone un iterador reanudable por cursor, con límite de lote y un
@@ -63,6 +63,10 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
       `download --mode crawl` guarda éxitos y fallos en `crawl.sqlite3`, muestra progreso,
       reanuda pendientes/reintenta errores y se detiene ante fallos de transporte o `maxlag`.
 
+La implementación experimental queda en el árbol de trabajo para retomarla en 0.2, pero no se expone
+desde la CLI ni el visor de la release 0.1. Antes de publicarla en 0.2 habrá que validar una
+descarga pequeña real y servirla desde SQLite.
+
 ## Fase 5 — Release 0.1
 
 - [x] Completar README de usuario e incluir una captura real del visor.
@@ -73,11 +77,17 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 - [x] Instalar con `pipx` desde el checkout en Debian 13/WSL2.
 - [x] Subcomando `update`: comparar `manifest.json` con la última edición disponible y descargar
       la nueva sin borrar la edición anterior; el manifiesto cambia al completar la descarga.
-- [ ] Decidir si el modo crawl experimental forma parte de 0.1; falta validación real del backend
-      con artículos obtenidos y servidos desde una descarga crawl.
+- [x] Aplazar `crawl` a 0.2 y excluirlo de los comandos de descarga y del visor de 0.1.
 - [x] Preparar notas de versión 0.1.0: [`RELEASE-NOTES-0.1.0.md`](RELEASE-NOTES-0.1.0.md).
-- [x] Comprobar wheel/sdist y metadatos: nombre, versión `0.1.0`, Python ≥3.11 y licencia MIT.
+- [x] Preparar wheel/sdist de 0.1 sin módulos de `crawl`, comprobar sus metadatos y SHA-256 en
+      [`Releases/Release 0.1`](../Releases/Release%200.1/RELEASE-CONTENTS.md).
 - [ ] Confirmar en GitHub la matriz CI actualizada y publicar `0.1.0`.
+
+## Versión 0.2
+
+- [ ] Retomar el backend `crawl`; comprobar una descarga pequeña real, reanudación, contenido servido
+      desde SQLite y comportamiento del visor antes de publicarlo.
+- [ ] Diseñar e implementar la interfaz gráfica descrita en [`INTERFAZ-USUARIO.md`](INTERFAZ-USUARIO.md).
 
 La interfaz gráfica descrita en `INTERFAZ-USUARIO.md` queda para la versión 0.2; no forma parte
 del alcance de la primera release.

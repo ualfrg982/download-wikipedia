@@ -10,8 +10,6 @@ conexión desde un navegador.
 - Visor local con enlaces internos, búsqueda, paginación, fecha de la copia y acceso opcional a la
   página actual en Wikipedia cuando hay conexión.
 - Comando `update` para descargar una edición nueva sin borrar la anterior.
-- Backend experimental `crawl` que usa la API de Wikipedia, permite restringir la selección por
-  categorías y profundidad, guarda el avance en SQLite y se puede servir desde el visor.
 - Instalación como herramienta de terminal con `pipx` y licencia MIT para el código del proyecto.
 
 ## Requisitos y límites
@@ -19,8 +17,8 @@ conexión desde un navegador.
 - Python 3.11 o posterior y `libzim` para leer archivos ZIM.
 - Se descarga un idioma por ejecución. Los ZIM no incluyen imágenes; la variante `mini` contiene
   introducciones y `nopic` ofrece artículos completos sin imágenes.
-- El backend `crawl` depende de la API y de la conexión durante la descarga. El modo ZIM es la ruta
-  recomendada para obtener una copia offline completa.
+- El backend `crawl` queda aplazado y no forma parte de esta versión. Se evaluará para una versión
+  posterior después de validar la descarga y el visor con contenido real.
 - La licencia MIT cubre el código del proyecto. El contenido de Wikipedia conserva sus propias
   licencias y condiciones de atribución.
 
@@ -28,5 +26,6 @@ conexión desde un navegador.
 
 - Suite local: `76 passed`, con un espejo HTTP local y un ZIM sintético, sin usar internet.
 - `download-wikipedia doctor`: Python 3.13.5 y `libzim` 4.1.0 detectados.
-- GitHub Actions está ampliado a Ubuntu 22.04/24.04 y Python 3.11/3.13; la ejecución de esta matriz
-  debe confirmarse después de subir el workflow.
+- GitHub Actions pasó en Ubuntu 22.04/24.04 y Python 3.11/3.13.
+- Los artefactos de esta release se construyen desde una copia preparada que omite los módulos y
+  pruebas del backend aplazado `crawl`; el árbol de desarrollo permanece intacto.

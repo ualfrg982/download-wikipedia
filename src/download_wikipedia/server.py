@@ -416,12 +416,9 @@ def make_handler(content: ZimContent | object):
 
 def create_server(zim_path: Path, host: str = "127.0.0.1", port: int = 8080) -> ThreadingHTTPServer:
     zim_path = Path(zim_path)
-    if zim_path.suffix.lower() in {".sqlite", ".sqlite3", ".db"}:
-        from .sources.sqlite_store import CrawlContent
-
-        content = CrawlContent(zim_path)
-    else:
-        content = ZimContent(zim_path)
+    if zim_path.suffix.lower() != ".zim":
+        raise ValueError("La versión 0.1 solo puede servir archivos ZIM.")
+    content = ZimContent(zim_path)
     return ThreadingHTTPServer((host, port), make_handler(content))
 
 
