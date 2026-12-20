@@ -87,12 +87,12 @@ pequeña real y servirla desde SQLite.
 
 - [x] Definir como destinos Windows 10/11 x86_64 y Linux x86_64 para versiones modernas de Debian,
       Ubuntu y distribuciones derivadas.
-- [ ] Fijar las versiones mínimas concretas de Linux que se probarán y comprobar compatibilidad con
-      la mayoría de las distribuciones Debian/Ubuntu objetivo. Ubuntu 22.04 como build base y pruebas
-      en Ubuntu 22.04/24.04 y Debian 12/13 son la propuesta inicial.
+- [x] Fijar el alcance de plataformas de 0.2: Windows 10 x86_64 y Linux x86_64 con Ubuntu 22.04
+      como base de construcción y Ubuntu 22.04/24.04 como matriz Linux. Debian 13/WSL conserva la
+      validación manual ya realizada. Debian 12 y Windows 11 quedan fuera de esta release.
 - [x] Verificar Tkinter, `libzim` y el flujo de descarga/visor en Windows 10 x64 y Debian 13/WSL.
-- [ ] Verificar Windows 11 y la matriz Linux acordada: Ubuntu 22.04/24.04 y Debian 12/13; CI actual
-      cubre Ubuntu, no Windows ni todas las distribuciones objetivo.
+- [ ] Verificar la build final en Windows 10 y Linux x86_64: Ubuntu 22.04/24.04. Debian 13/WSL ya
+      tiene validación manual del prototipo; Debian 12 y Windows 11 quedan fuera de 0.2.
 - [x] Generar los prototipos `--onefile` para Linux x86_64 y Windows x86_64, incluyendo Tcl/Tk y
       `libzim`. Falta confirmar compatibilidad del build Linux en la matriz objetivo.
 - [x] Preparar builder PyInstaller `--onefile` y construir el primer archivo Linux x86_64 en Debian
@@ -102,7 +102,8 @@ pequeña real y servirla desde SQLite.
       `libzim`, sus DLL y `uuid`.
 - [x] Probar visualmente el `.exe` y abrir/descargar/borrar ZIM en Windows 10 x64.
 - [x] Probar el cierre de la última build Windows; tras enviar WM_CLOSE queda cero ventanas de la app.
-- [ ] Validar visualmente el `.exe` en Windows 11.
+- [x] Excluir Windows 11 y Debian 12 de la validación requerida para 0.2 por falta de acceso a sus
+      ISO; quedan fuera del alcance de compatibilidad declarado para esta versión.
 - [x] Confirmar una descarga activa a la vez; selecciones adicionales esperan en una cola FIFO.
       Al cancelar se elimina el `.part` y la carpeta de variante si queda vacía; al cerrar se
       descarta la cola. No habrá persistencia ni pausa/reanudación explícita en 0.2.
@@ -137,9 +138,14 @@ pequeña real y servirla desde SQLite.
 - [x] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
       Wikipedia elegida y habilitar el botón marcador. La ubicación seleccionada nunca se elimina;
       un ZIM suelto tampoco elimina su carpeta. Añadir pruebas de parciales y protección de archivos ajenos.
-- [ ] Validar visualmente la ventana y el ejecutable en Windows 11 y en la matriz Linux acordada.
+- [ ] Validar visualmente la ventana y el ejecutable final en Windows 10 y en Ubuntu 22.04/24.04.
 - [ ] Preparar la release 0.2: fijar versión, escribir notas de versión, generar builds finales por
       plataforma, registrar SHA-256 y publicar los artefactos.
+
+Preparación iniciada: la versión del proyecto está fijada provisionalmente en `0.2.0` y el borrador
+de notas está en [`RELEASE-NOTES-0.2.0.md`](RELEASE-NOTES-0.2.0.md). La publicación sigue bloqueada
+hasta cerrar la matriz de validación de escritorio, generar los builds finales y registrar sus
+SHA-256.
 
 ## Versión 0.3 — Trabajo futuro
 

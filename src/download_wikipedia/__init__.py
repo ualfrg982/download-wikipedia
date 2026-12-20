@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # Wikimedia y Kiwix piden identificar a los clientes automatizados.
 # Define DOWNLOAD_WIKIPEDIA_CONTACT con tu email o la URL del repo.

@@ -6,9 +6,10 @@ Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: versión 0.1 publicada; versión 0.2 en desarrollo. La GUI Tkinter consulta el catálogo,
-> descarga en cola, descubre y elimina descargas locales y abre el visor. Sigue pendiente el
-> empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
+> Estado: versión 0.1 publicada; versión 0.2.0 en preparación. La GUI Tkinter consulta el catálogo,
+> descarga en cola, descubre y elimina descargas locales y abre el visor. Antes de publicar faltan
+> las pruebas finales en Windows 10 y Ubuntu 22.04/24.04, y generar/verificar los artefactos.
+> Windows 11 y Debian 12 quedan fuera de esta versión. Consulta `docs/ROADMAP.md`,
 > `docs/INTERFAZ-USUARIO.md` y `docs/WORKLOG.md`.
 
 ## Guía rápida
