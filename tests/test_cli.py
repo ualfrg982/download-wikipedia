@@ -16,7 +16,7 @@ def test_download_creates_named_folder(mirror, tmp_path, capsys):
     dest = tmp_path / "datos"
     code = run("download", "--lang", "es", "--dest", str(dest), "--yes", "--base-url", base)
     assert code == 0
-    folder = dest / "WIKIPEDIA_ES"
+    folder = dest / "WIKIPEDIA_ES_nopic"
     assert (folder / "wikipedia_es_all_nopic_2025-08.zim").is_file()
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["lang"] == "es" and manifest["flavor"] == "nopic" and manifest["sha256_verified"] is True
@@ -26,7 +26,7 @@ def test_dry_run_downloads_nothing(mirror, tmp_path):
     root, base = mirror
     publish(root, "wikipedia_en_all_nopic_2025-08.zim", b"x" * 100)
     assert run("download", "--lang", "en", "--dest", str(tmp_path), "--dry-run", "--base-url", base) == 0
-    assert not (tmp_path / "WIKIPEDIA_EN").exists()
+    assert not (tmp_path / "WIKIPEDIA_EN_nopic").exists()
 
 
 def test_size_limit(mirror, tmp_path, capsys):

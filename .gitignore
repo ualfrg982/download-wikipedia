@@ -12,6 +12,10 @@ WIKIPEDIA_*/
 *.zim
 *.zim.part
 
+WIKIPEDIAS/
+*.zim
+*.zim.part
+
 # Editor / sistema
 .vscode/
 .idea/

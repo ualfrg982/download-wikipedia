@@ -2,13 +2,13 @@
 
 [![Pruebas](https://github.com/ualfrg982/download-wikipedia/actions/workflows/tests.yml/badge.svg)](https://github.com/ualfrg982/download-wikipedia/actions/workflows/tests.yml)
 
-Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_<IDIOMA>` y
+Descarga la Wikipedia de **un idioma** (sin imágenes) a una carpeta `WIKIPEDIA_<IDIOMA>_<VARIANTE>` y
 la consulta **sin conexión** en `http://localhost` desde el navegador, con búsqueda y enlaces
 internos funcionando. Pensado para terminal de Linux o WSL.
 
-> Estado: versión 0.1 publicada; versión 0.2 en desarrollo. La GUI Tkinter ya consulta el catálogo,
-> descubre descargas locales y abre el visor. Siguen pendientes la descarga desde la ventana, la cola,
-> la cancelación/eliminación y el empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
+> Estado: versión 0.1 publicada; versión 0.2 en desarrollo. La GUI Tkinter consulta el catálogo,
+> descarga en cola, descubre y elimina descargas locales y abre el visor. Siguen pendientes el
+> refresco de estados tras cancelar y el empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
 > `docs/INTERFAZ-USUARIO.md` y `docs/WORKLOG.md`.
 
 ## Guía rápida
@@ -26,7 +26,7 @@ Consulta primero el tamaño, descarga un idioma y abre el visor:
 ```bash
 download-wikipedia info --lang es
 download-wikipedia download --lang es --dest ~/wikis
-download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES_nopic --open
 ```
 
 Para probar con una edición más pequeña, usa `--lang simple --flavor mini`. El visor muestra la fecha
@@ -72,20 +72,20 @@ download-wikipedia doctor
 # Ver qué edición y tamaño hay para un idioma (no descarga)
 download-wikipedia info --lang es
 
-# Descargar (crea ./WIKIPEDIA_ES). Reanuda si se interrumpe: basta repetir el comando.
+# Descargar (crea ./WIKIPEDIA_ES_nopic). Reanuda si se interrumpe: basta repetir el comando.
 download-wikipedia download --lang es --dest ~/wikis
 
 # Probar rápido con algo pequeño
 download-wikipedia download --lang simple --flavor mini --dest ~/wikis --dry-run
 
 # Consultar sin conexión: abre http://localhost:8080 en el navegador de Windows o Linux
-download-wikipedia serve ~/wikis/WIKIPEDIA_ES
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES_nopic
 
 # Abrir el visor automáticamente en una pestaña del navegador
-download-wikipedia serve ~/wikis/WIKIPEDIA_ES --open
+download-wikipedia serve ~/wikis/WIKIPEDIA_ES_nopic --open
 
 # Comprobar si hay una edición más reciente y descargarla
-download-wikipedia update ~/wikis/WIKIPEDIA_ES
+download-wikipedia update ~/wikis/WIKIPEDIA_ES_nopic
 
 ```
 

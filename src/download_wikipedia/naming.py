@@ -20,9 +20,14 @@ def normalize_lang(lang: str) -> str:
     return code
 
 
-def output_name(lang: str) -> str:
-    """'es' -> 'WIKIPEDIA_ES'; 'be-tarask' -> 'WIKIPEDIA_BE_TARASK'."""
-    return "WIKIPEDIA_" + normalize_lang(lang).upper().replace("-", "_")
+def output_name(lang: str, flavor: str | None = None) -> str:
+    """Genera `WIKIPEDIA_ES_nopic`; omite la variante para compatibilidad histórica."""
+    name = "WIKIPEDIA_" + normalize_lang(lang).upper().replace("-", "_")
+    if flavor is None:
+        return name
+    if flavor not in {"nopic", "mini"}:
+        raise ValueError(f"Variante no válida: {flavor!r}.")
+    return f"{name}_{flavor}"
 
 
 def zim_lang_code(lang: str) -> str:

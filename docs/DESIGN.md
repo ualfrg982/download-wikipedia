@@ -8,7 +8,7 @@
 | Contenido | Un idioma por ejecución (`--lang`) |
 | Imágenes | No se descargan. Variantes `nopic` (por defecto) y `mini` |
 | Tamaño | Máximo 100 GB (`--max-size-gb`) |
-| Salida | Carpeta `WIKIPEDIA_<IDIOMA>` con el `.zim` y `manifest.json` |
+| Salida | Carpeta `WIKIPEDIA_<IDIOMA>_<VARIANTE>` con el `.zim` y `manifest.json` |
 | Visor | Servidor local en `127.0.0.1` + navegador |
 | Kiwix | No se usa su aplicación. Solo se descarga el archivo `.zim` y se lee con `libzim` |
 | Comando | `download-wikipedia` |
@@ -23,7 +23,7 @@ y con índice de búsqueda, y se baja como un único archivo reanudable. Anális
 ## Carpeta de salida
 
 ```
-WIKIPEDIA_ES/
+WIKIPEDIA_ES_nopic/
 ├── wikipedia_es_all_nopic_AAAA-MM.zim
 └── manifest.json
 ```

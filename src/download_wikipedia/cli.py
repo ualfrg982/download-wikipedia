@@ -32,7 +32,7 @@ def cmd_download(args: argparse.Namespace) -> int:
         return _err(str(e))
 
     dest = Path(args.dest).expanduser().resolve()
-    folder = dest / output_name(lang)
+    folder = dest / output_name(lang, args.flavor)
     try:
         release = zim.find_release(lang, args.flavor, args.base_url)
     except (LookupError, RuntimeError, OSError) as e:

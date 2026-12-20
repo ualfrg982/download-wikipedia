@@ -5,4 +5,4 @@ tests/test_crawl.py export-ignore
 tests/test_crawl_store.py export-ignore
 
 # Los artefactos preparados se adjuntan por separado y no deben anidarse en el archivo fuente.
-Releases/** export-ignore
+src/download_wikipedia/Releases/** export-ignore

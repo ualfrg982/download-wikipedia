@@ -5,7 +5,7 @@ Marca `[x]` al completar. Criterios de aceptación entre paréntesis.
 ## Hecho
 
 - [x] Estructura del proyecto, CLI (`download`, `serve`, `info`, `get`, `doctor`), tests sin red.
-- [x] Nombre de salida `WIKIPEDIA_<IDIOMA>`, validación de idioma, `manifest.json`.
+- [x] Nombre de salida `WIKIPEDIA_<IDIOMA>_<VARIANTE>`, validación de idioma, `manifest.json`.
 - [x] Descarga con reanudación, reintentos, comprobación de espacio, límite de 100 GB, SHA-256.
 - [x] Visor local con barra de búsqueda, autocompletado, redirecciones y 404 (probado con ZIM sintético).
 
@@ -112,12 +112,18 @@ descarga pequeña real y servirla desde SQLite.
       fechas cronológicamente; colocar Variante antes de Edición y añadir el filtro en Descargadas.
 - [x] Añadir la variante `all` al selector de Wikipedias (selección predeterminada), mover Actualizar
       lista a la barra superior y añadir Eliminar descargas deshabilitado como marcador visual.
-- [ ] Conectar descargas desde el catálogo a la cola, reflejar progreso/estados y permitir cancelar;
+- [x] Buscar descargas hasta dos carpetas intermedias bajo la ubicación elegida y distinguir
+      ediciones con `WIKIPEDIA_<IDIOMA>_<VARIANTE>`.
+- [x] Mostrar una flecha en la columna ordenada y volver al inicio al ordenar o actualizar las
+      listas de Wikipedias y Descargadas.
+- [x] Conectar descargas desde el catálogo a la cola, reflejar progreso/estados y permitir cancelar;
       al cerrar, vaciar la cola y borrar el parcial activo. Cubrir cola serial, eventos, cancelación,
       limpieza y escritura de manifiesto con pruebas sin Internet.
-- [ ] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
-      Wikipedia elegida y habilitar el botón marcador. Añadir pruebas para cancelación de parciales
-      y protección de archivos ajenos.
+- [x] Mostrar acciones junto al estado, abrir parciales desde el catálogo, cancelar desde Descargadas
+      y ordenar las tareas en espera según la cola FIFO.
+- [x] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
+      Wikipedia elegida y habilitar el botón marcador. La ubicación seleccionada nunca se elimina;
+      un ZIM suelto tampoco elimina su carpeta. Añadir pruebas de parciales y protección de archivos ajenos.
 - [ ] Empaquetar lanzadores nativos para los sistemas acordados y validar visualmente en Linux y
       Windows.
 - [ ] Retomar el backend `crawl` aplazado: validar una descarga pequeña real, reanudación, contenido

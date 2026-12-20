@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from .config import AppConfig, default_download_dir, load_config, save_config
-from .library import LocalDownload, discover_downloads
+from .library import LocalDownload, delete_download, discover_downloads
+from .gui_download_queue import DownloadEvent, DownloadJob, SerialDownloadQueue
 from .local_viewer import LocalViewerManager
 from .sources.catalog import (
     CatalogSnapshot,
@@ -23,7 +24,7 @@ from .sources.zim import FLAVORS
 
 TEXT: dict[str, dict[str, str]] = {
     "en": {
-        "title": "Download Wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
+        "title": "download-wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
         "downloaded": "Downloaded", "language": "Interface language",
         "folder": "Download folder", "browse": "Browse…", "description_title": "About",
         "description": "Download a Wikipedia for offline reading. Choose a language and edition,\n"
@@ -47,9 +48,17 @@ TEXT: dict[str, dict[str, str]] = {
         "all": "All", "open_failed": "Could not open the local viewer: {error}",
         "viewer_opened": "Opening the local Wikipedia in your browser.",
         "delete_downloads": "Delete downloads",
+        "delete_confirm": "Delete these selected items?\n\n{items}\nThe download location itself will be kept.",
+        "delete_success": "Deleted {count} item(s).",
+        "delete_error": "Deleted {count} item(s). Some items could not be deleted:\n{errors}",
+        "queued": "Queued", "cancel": "Cancel", "download_error": "Download failed: {error}",
+        "download_complete": "Download complete.",
+        "queued_action": "Queued - Cancel", "starting_action": "Downloading… - View",
+        "downloaded_action": "Downloaded - View", "error_action": "Error - Retry",
+        "incomplete_action": "Incomplete - View", "view": "View",
     },
     "es": {
-        "title": "Download Wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
+        "title": "download-wikipedia", "intro": "Intro", "wikipedias": "Wikipedias",
         "downloaded": "Descargadas", "language": "Idioma de la interfaz",
         "folder": "Carpeta de descargas", "browse": "Examinar…", "description_title": "Acerca del programa",
         "description": "Descarga una Wikipedia para leerla sin conexión. Elige un idioma y una edición,\n"
@@ -73,6 +82,14 @@ TEXT: dict[str, dict[str, str]] = {
         "all": "Todas", "open_failed": "No se pudo abrir el visor local: {error}",
         "viewer_opened": "Abriendo la Wikipedia local en el navegador.",
         "delete_downloads": "Eliminar descargas",
+        "delete_confirm": "¿Eliminar los elementos seleccionados?\n\n{items}\nLa ubicación de descargas se conservará.",
+        "delete_success": "Se eliminaron {count} elemento(s).",
+        "delete_error": "Se eliminaron {count} elemento(s). No se pudieron eliminar estos:\n{errors}",
+        "queued": "En cola", "cancel": "Cancelar", "download_error": "Error de descarga: {error}",
+        "download_complete": "Descarga completada.",
+        "queued_action": "En cola - Cancelar", "starting_action": "Descargando… - Ver",
+        "downloaded_action": "Descargada - Ver", "error_action": "Error - Reintentar",
+        "incomplete_action": "Incompleta - Ver", "view": "Ver",
     },
 }
 
@@ -96,6 +113,20 @@ def format_size(size: int) -> str:
             return f"{amount:.1f} {unit}" if unit != "B" else f"{int(amount)} B"
         amount /= 1024
     return f"{amount:.1f} TB"
+
+
+def format_transfer_size(downloaded: int, total: int | None) -> str:
+    """Formatea el avance y el tamaño total conocido de una transferencia."""
+    total_label = format_size(total) if total is not None else "—"
+    return f"{format_size(downloaded)} / {total_label}"
+
+
+def format_progress_action(progress: DownloadEvent | None, action: str) -> str:
+    """Combina el porcentaje disponible con una acción breve de fila."""
+    fraction = progress.progress.fraction if progress and progress.progress else None
+    if fraction is None:
+        return action
+    return f"{fraction:.0%} - {action}"
 
 
 def parse_size(value: str) -> float:
@@ -161,16 +192,82 @@ def sort_value(column: str, value: str, locale: str = "en") -> tuple[int, str | 
     return (1, value.casefold())
 
 
-def _sort_tree(tree: ttk.Treeview, column: str, reverse: bool, locale: str = "en") -> None:
-    rows = [(sort_value(column, tree.set(item, column), locale), item) for item in tree.get_children("")]
+def _bind_tree_sort(
+    tree: ttk.Treeview,
+    state: dict[str, Any],
+    headings: dict[str, str],
+    locale: str,
+    priorities: dict[str, tuple[Any, ...]] | None = None,
+) -> None:
+    """Dibuja los indicadores de orden y conecta los encabezados."""
+    for column, label in headings.items():
+        arrow = ""
+        if state["column"] == column:
+            arrow = "↓ " if state["reverse"] else "↑ "
+        tree.heading(
+            column,
+            text=arrow + label,
+            command=lambda selected=column: _sort_tree(
+                tree,
+                selected,
+                not state["reverse"] if state["column"] == selected else False,
+                locale,
+                state=state,
+                headings=headings,
+                priorities=priorities,
+            ),
+        )
+
+
+def _sort_tree(
+    tree: ttk.Treeview,
+    column: str,
+    reverse: bool,
+    locale: str = "en",
+    *,
+    state: dict[str, Any],
+    headings: dict[str, str],
+    priorities: dict[str, tuple[Any, ...]] | None = None,
+) -> None:
+    state["column"] = column
+    state["reverse"] = reverse
+    rows = [
+        ((0, priorities[item]) if column == "action" and priorities and item in priorities
+         else (1, sort_value(column, tree.set(item, column), locale)), item)
+        for item in tree.get_children("")
+    ]
     for index, (_, item) in enumerate(sorted(rows, reverse=reverse)):
         tree.move(item, "", index)
-    tree.heading(column, command=lambda: _sort_tree(tree, column, not reverse, locale))
+    _bind_tree_sort(tree, state, headings, locale, priorities)
+    tree.yview_moveto(0)
+
+
+def _restore_tree_sort(
+    tree: ttk.Treeview,
+    state: dict[str, Any],
+    headings: dict[str, str],
+    locale: str,
+    priorities: dict[str, tuple[Any, ...]] | None = None,
+) -> None:
+    if state["column"] in headings:
+        _sort_tree(
+            tree, state["column"], state["reverse"], locale,
+            state=state, headings=headings, priorities=priorities,
+        )
+    else:
+        _bind_tree_sort(tree, state, headings, locale, priorities)
+        tree.yview_moveto(0)
 
 
 def filter_downloads(entries: list[LocalDownload], flavor: str) -> list[LocalDownload]:
     """Filtra la biblioteca por variante, conservando todas si se elige `all`."""
     return entries if flavor == "all" else [entry for entry in entries if entry.flavor == flavor]
+
+
+def _download_iid(entry: LocalDownload) -> str:
+    """Genera un identificador de fila único incluso para ediciones duplicadas en disco."""
+    source = entry.partial_path or entry.zim_path or entry.folder
+    return f"{entry.lang}:{entry.flavor}:{entry.status}:{entry.release_date}:{source}"
 
 
 class DesktopApp:
@@ -188,12 +285,24 @@ class DesktopApp:
         self.catalog_events: queue.Queue[tuple[int, CatalogSnapshot | None, dict[str, str], str]] = queue.Queue()
         self.viewer_events: queue.Queue[tuple[bool, str]] = queue.Queue()
         self.viewer_manager = LocalViewerManager()
+        self.download_events: queue.Queue[DownloadEvent] = queue.Queue()
+        self.download_status: dict[str, str] = {}
+        self.download_progress: dict[str, DownloadEvent] = {}
+        self.queued_job_order: list[str] = []
+        self.catalog_sort_priorities: dict[str, tuple[Any, ...]] = {}
+        self.download_queue = SerialDownloadQueue(on_event=self.download_events.put)
+        self._closing = False
         self.viewer_events: queue.Queue[tuple[bool, str]] = queue.Queue()
         self.viewer_manager = LocalViewerManager()
         self.catalog_generation = 0
         self.catalog_snapshot: CatalogSnapshot | None = None
         self.language_names: dict[str, str] = {}
         self.local_downloads: list[LocalDownload] = []
+        self.downloaded_entries_by_iid: dict[str, LocalDownload] = {}
+        self.sort_states = {
+            "catalog": {"column": None, "reverse": False},
+            "downloads": {"column": None, "reverse": False},
+        }
         self._build()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -279,12 +388,15 @@ class DesktopApp:
         columns = ("code", "name", "size", "flavor", "edition", "action")
         self.wiki_tree = ttk.Treeview(tab, columns=columns, show="headings", height=12)
         widths = {"code": 75, "name": 190, "size": 115, "edition": 100, "flavor": 90, "action": 145}
+        self.catalog_headings = {column: labels[key] for column, key in zip(
+            columns, ("code", "name", "size", "flavor", "edition", "action"),
+        )}
         for column, key in zip(columns, ("code", "name", "size", "flavor", "edition", "action")):
-            self.wiki_tree.heading(
-                column, text=labels[key],
-                command=lambda c=column: _sort_tree(self.wiki_tree, c, False, self.config.ui_language),
-            )
             self.wiki_tree.column(column, width=widths[column], anchor="w")
+        _bind_tree_sort(
+            self.wiki_tree, self.sort_states["catalog"], self.catalog_headings,
+            self.config.ui_language, self.catalog_sort_priorities,
+        )
         self.wiki_tree.grid(row=1, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(tab, orient="vertical", command=self.wiki_tree.yview)
         scrollbar.grid(row=1, column=1, sticky="ns")
@@ -305,6 +417,10 @@ class DesktopApp:
             localized_name = name if self.config.ui_language == "en" else names_es.get(name, name)
             status = labels["download"]
             self.wiki_tree.insert("", "end", values=(code.upper(), localized_name, size, flavor, edition, status))
+        _restore_tree_sort(
+            self.wiki_tree, self.sort_states["catalog"], self.catalog_headings,
+            self.config.ui_language,
+        )
 
     def _build_downloaded(self) -> None:
         labels = self.labels
@@ -319,30 +435,36 @@ class DesktopApp:
             values=(labels["all"], *FLAVORS),
         )
         variant_filter.set(labels["all"] if self.download_variant == "all" else self.download_variant)
+        self.download_variant_combo = variant_filter
         variant_filter.pack(side="left", padx=(8, 0))
         variant_filter.bind("<<ComboboxSelected>>", self._download_filter_changed)
         columns = ("code", "name", "size", "flavor", "date", "action")
-        self.downloaded_tree = ttk.Treeview(tab, columns=columns, show="headings", height=12)
+        self.downloaded_tree = ttk.Treeview(
+            tab, columns=columns, show="headings", height=12, selectmode="extended",
+        )
         keys = ("code", "name", "size", "flavor", "date", "action")
         widths = (85, 200, 155, 90, 140, 130)
+        self.download_headings = {column: labels[key] for column, key in zip(columns, keys)}
         for column, key, width in zip(columns, keys, widths):
-            self.downloaded_tree.heading(
-                column, text=labels[key],
-                command=lambda c=column: _sort_tree(self.downloaded_tree, c, False, self.config.ui_language),
-            )
             self.downloaded_tree.column(column, width=width, anchor="w")
+        _bind_tree_sort(self.downloaded_tree, self.sort_states["downloads"], self.download_headings, self.config.ui_language)
         self.downloaded_tree.grid(row=1, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(tab, orient="vertical", command=self.downloaded_tree.yview)
         scrollbar.grid(row=1, column=1, sticky="ns")
         self.downloaded_tree.configure(yscrollcommand=scrollbar.set)
         self.downloaded_tree.bind("<ButtonRelease-1>", self._download_action)
-        self._render_downloads()
-        ttk.Button(filter_bar, text=labels["delete_downloads"], state="disabled").pack(
+        self.downloaded_tree.bind("<<TreeviewSelect>>", self._download_selection_changed)
+        self.delete_button = ttk.Button(
+            filter_bar, text=labels["delete_downloads"], state="disabled",
+            command=self._delete_selected_downloads,
+        )
+        self.delete_button.pack(
             side="right", padx=(8, 0),
         )
         ttk.Button(filter_bar, text=labels["refresh_downloads"], command=self._refresh_downloaded).pack(
             side="right",
         )
+        self._render_downloads()
 
     def _save(self) -> None:
         self.config = AppConfig(self.config.ui_language, self.folder_var.get())
@@ -386,24 +508,99 @@ class DesktopApp:
         labels = self.labels
         for item in self.downloaded_tree.get_children(""):
             self.downloaded_tree.delete(item)
+        self.downloaded_entries_by_iid.clear()
         entries = filter_downloads(self.local_downloads, self.download_variant)
         if not entries:
             message = labels["empty_downloads"] if not self.local_downloads else labels["empty_variant"]
             self.downloaded_tree.insert("", "end", values=("", message, "", "", "", ""))
+            if hasattr(self, "delete_button"):
+                self.delete_button.configure(state="disabled")
+            _restore_tree_sort(
+                self.downloaded_tree, self.sort_states["downloads"], self.download_headings,
+                self.config.ui_language,
+            )
             return
         for entry in entries:
             name = self.language_names.get(entry.lang, entry.lang)
             if entry.status == "partial":
-                size = f"{format_size(entry.size_bytes)} / —"
-                action = labels["incomplete"]
+                job_id = f"{entry.lang}:{entry.flavor}"
+                event = self.download_progress.get(job_id)
+                progress = event.progress if event else None
+                if self.download_status.get(job_id) in {"downloading", "progress"}:
+                    done = progress.downloaded_bytes if progress else entry.size_bytes
+                    total = progress.total_bytes if progress else None
+                    size = format_transfer_size(done, total)
+                    action = format_progress_action(
+                        event, f"{labels['cancel']}" if progress else labels["starting_action"].split(" - ", 1)[-1],
+                    )
+                else:
+                    size = format_transfer_size(entry.size_bytes, entry.total_bytes)
+                    action = labels["incomplete"]
                 date = ""
             else:
                 size = format_size(entry.size_bytes)
                 action = labels["open"]
                 date = format_download_date(entry.downloaded_at, self.config.ui_language)
+            iid = _download_iid(entry)
+            self.downloaded_entries_by_iid[iid] = entry
             self.downloaded_tree.insert(
-                "", "end", iid=f"{entry.lang}:{entry.flavor}",
+                "", "end", iid=iid,
                 values=(entry.lang.upper(), name, size, entry.flavor, date, action),
+            )
+        _restore_tree_sort(
+            self.downloaded_tree, self.sort_states["downloads"], self.download_headings,
+            self.config.ui_language,
+        )
+        self._download_selection_changed()
+
+    def _download_selection_changed(self, _event: Any = None) -> None:
+        if not hasattr(self, "delete_button"):
+            return
+        has_deletable_selection = any(
+            item in self.downloaded_entries_by_iid for item in self.downloaded_tree.selection()
+        )
+        self.delete_button.configure(state="normal" if has_deletable_selection else "disabled")
+
+    def _delete_selected_downloads(self) -> None:
+        selected = [
+            self.downloaded_entries_by_iid[item]
+            for item in self.downloaded_tree.selection()
+            if item in self.downloaded_entries_by_iid
+        ]
+        if not selected:
+            return
+        items = "\n".join(
+            f"• {entry.lang.upper()} / {entry.flavor}\n  "
+            f"{entry.partial_path or entry.zim_path or entry.folder}"
+            for entry in selected
+        )
+        if not messagebox.askyesno(
+            self.labels["delete_downloads"],
+            self.labels["delete_confirm"].format(items=items),
+            parent=self.root,
+        ):
+            return
+        deleted = 0
+        errors: list[str] = []
+        for entry in selected:
+            try:
+                delete_download(entry, self.folder_var.get())
+            except (OSError, ValueError) as error:
+                errors.append(f"{entry.lang.upper()} / {entry.flavor}: {error}")
+            else:
+                deleted += 1
+        self._refresh_downloaded()
+        if errors:
+            messagebox.showerror(
+                self.labels["delete_downloads"],
+                self.labels["delete_error"].format(count=deleted, errors="\n".join(errors)),
+                parent=self.root,
+            )
+        elif deleted:
+            messagebox.showinfo(
+                self.labels["delete_downloads"],
+                self.labels["delete_success"].format(count=deleted),
+                parent=self.root,
             )
 
     def _start_catalog_load(self, refresh: bool = False) -> None:
@@ -471,6 +668,41 @@ class DesktopApp:
                     )
         except queue.Empty:
             pass
+        try:
+            while True:
+                event = self.download_events.get_nowait()
+                self.download_status[event.job_id] = event.status
+                if event.status == "queued":
+                    if event.job_id not in self.queued_job_order:
+                        self.queued_job_order.append(event.job_id)
+                else:
+                    try:
+                        self.queued_job_order.remove(event.job_id)
+                    except ValueError:
+                        pass
+                if event.status == "progress":
+                    self.download_progress[event.job_id] = event
+                if event.status == "error":
+                    messagebox.showerror(
+                        self.labels["title"],
+                        self.labels["download_error"].format(error=event.detail),
+                        parent=self.root,
+                    )
+                if event.status in {"downloaded", "cancelled", "error"}:
+                    self._refresh_downloaded()
+                elif event.status == "progress":
+                    lang, flavor = event.job_id.split(":", 1)
+                    has_partial = any(
+                        item.lang == lang and item.flavor == flavor and item.status == "partial"
+                        for item in self.local_downloads
+                    )
+                    if not has_partial:
+                        self._refresh_downloaded()
+                    else:
+                        self._render_downloads()
+                self._render_catalog()
+        except queue.Empty:
+            pass
         self.root.after(100, self._poll_catalog)
 
     def _render_catalog(self) -> None:
@@ -478,15 +710,31 @@ class DesktopApp:
             return
         labels = self.labels
         rows = catalog_rows(self.catalog_snapshot, self.language_names, self.config.ui_language)
+        self.catalog_sort_priorities.clear()
         for item in self.wiki_tree.get_children(""):
             self.wiki_tree.delete(item)
         local = {(entry.lang, entry.flavor): entry.status for entry in self.local_downloads}
         for release, row in zip(self.catalog_snapshot.releases, rows):
             local_status = local.get((release.lang, release.flavor))
-            if local_status == "downloaded":
-                status = labels["downloaded_status"]
+            job_id = f"{release.lang}:{release.flavor}"
+            job_status = self.download_status.get(job_id)
+            if job_status == "queued":
+                status = labels["queued_action"]
+                self.catalog_sort_priorities[f"{release.lang}:{release.flavor}"] = (
+                    0, self.queued_job_order.index(job_id) if job_id in self.queued_job_order else 0,
+                )
+            elif job_status == "downloading":
+                status = labels["starting_action"]
+            elif job_status == "progress":
+                status = format_progress_action(
+                    self.download_progress.get(job_id), labels["view"],
+                )
+            elif local_status in {"downloaded", "standalone"}:
+                status = labels["downloaded_action"]
             elif local_status == "partial":
-                status = labels["incomplete"]
+                status = labels["incomplete_action"]
+            elif job_status == "error":
+                status = labels["error_action"]
             else:
                 status = labels["download"]
             iid = f"{release.lang}:{release.flavor}"
@@ -494,6 +742,10 @@ class DesktopApp:
                 "", "end", iid=iid,
                 values=(row[0], row[1], row[2], row[3], row[4], status),
             )
+        _restore_tree_sort(
+            self.wiki_tree, self.sort_states["catalog"], self.catalog_headings,
+            self.config.ui_language, self.catalog_sort_priorities,
+        )
 
     def _catalog_variant_changed(self, event: Any) -> None:
         self.catalog_flavor = "all" if event.widget.get() == self.labels["all"] else event.widget.get()
@@ -514,23 +766,58 @@ class DesktopApp:
         lang, flavor = row.split(":", 1)
         entry = next((
             local for local in self.local_downloads
-            if local.lang == lang and local.flavor == flavor and local.status == "downloaded"
+            if local.lang == lang and local.flavor == flavor
+            and local.status in {"downloaded", "standalone", "partial"}
         ), None)
-        if entry:
-            self.notebook.select(self.downloaded_tab)
-            item_id = f"{lang}:{flavor}"
-            self.downloaded_tree.selection_set(item_id)
-            self.downloaded_tree.see(item_id)
-        else:
-            messagebox.showinfo(self.labels["title"], self.labels["sample_action"], parent=self.root)
-
-    def _download_action(self, event: Any) -> None:
-        tree = event.widget
-        row = tree.identify_row(event.y)
-        if not row or tree.identify_column(event.x) != f"#{len(tree['columns'])}":
+        job_id = f"{lang}:{flavor}"
+        job_status = self.download_status.get(job_id)
+        if job_status == "queued":
+            self.download_queue.cancel(job_id)
             return
-        entry = next((item for item in self.local_downloads if f"{item.lang}:{item.flavor}" == row), None)
-        if entry is None or entry.status != "downloaded" or entry.zim_path is None:
+        if job_status in {"downloading", "progress"}:
+            self._show_download_entry(entry, job_id)
+            return
+        if entry and entry.status in {"downloaded", "standalone"}:
+            self._open_viewer(entry)
+            return
+        if entry and entry.status == "partial":
+            self._show_download_entry(entry, job_id)
+            return
+        release = next((
+            item for item in self.catalog_snapshot.releases
+            if item.lang == lang and item.flavor == flavor
+        ), None) if self.catalog_snapshot else None
+        if release is None:
+            messagebox.showinfo(self.labels["title"], self.labels["sample_action"], parent=self.root)
+            return
+        try:
+            self.download_queue.enqueue(DownloadJob(
+                job_id, release, Path(self.folder_var.get()).expanduser(), None, 100,
+            ))
+        except Exception as error:  # noqa: BLE001 - estado de interfaz cerrada
+            messagebox.showerror(self.labels["title"], str(error), parent=self.root)
+
+    def _show_download_entry(self, entry: LocalDownload | None, job_id: str) -> None:
+        self._refresh_downloaded()
+        if self.download_variant != "all":
+            self.download_variant = "all"
+            self.download_variant_combo.set(self.labels["all"])
+            self._render_downloads()
+        self.notebook.select(self.downloaded_tab)
+        if entry is None:
+            lang, flavor = job_id.split(":", 1)
+            entry = next((
+                item for item in self.local_downloads
+                if item.lang == lang and item.flavor == flavor and item.status == "partial"
+            ), None)
+        if entry is not None:
+            iid = _download_iid(entry)
+            if iid in self.downloaded_tree.get_children(""):
+                self.downloaded_tree.selection_set(iid)
+                self.downloaded_tree.see(iid)
+
+    def _open_viewer(self, entry: LocalDownload) -> None:
+        if entry.zim_path is None:
             return
 
         def open_viewer() -> None:
@@ -543,7 +830,33 @@ class DesktopApp:
 
         threading.Thread(target=open_viewer, name=f"open-wikipedia-{entry.lang}", daemon=True).start()
 
+    def _download_action(self, event: Any) -> None:
+        tree = event.widget
+        row = tree.identify_row(event.y)
+        if not row or tree.identify_column(event.x) != f"#{len(tree['columns'])}":
+            return
+        entry = self.downloaded_entries_by_iid.get(row)
+        if entry is None:
+            return
+        if entry.status == "partial":
+            job_id = f"{entry.lang}:{entry.flavor}"
+            if self.download_status.get(job_id) in {"downloading", "progress"}:
+                self.download_queue.cancel(job_id)
+            return
+        if entry.status in {"downloaded", "standalone"}:
+            self._open_viewer(entry)
+
     def _on_close(self) -> None:
+        if self._closing:
+            return
+        self._closing = True
+        self.download_queue.close()
+        self._wait_for_download_shutdown()
+
+    def _wait_for_download_shutdown(self) -> None:
+        if not self.download_queue.wait_idle(timeout=0):
+            self.root.after(100, self._wait_for_download_shutdown)
+            return
         self.viewer_manager.close()
         self.root.destroy()
 

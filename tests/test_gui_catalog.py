@@ -6,9 +6,14 @@ from download_wikipedia.gui import (
     filter_downloads,
     format_download_date,
     format_size,
+    format_transfer_size,
+    format_progress_action,
     parse_size,
     sort_value,
+    _sort_tree,
 )
+from download_wikipedia.download_service import DownloadProgress
+from download_wikipedia.gui_download_queue import DownloadEvent
 from download_wikipedia.library import LocalDownload
 from download_wikipedia.sources.catalog import CatalogSnapshot
 from download_wikipedia.sources.zim import ZimRelease
@@ -41,6 +46,75 @@ def test_local_table_format_helpers():
 def test_size_sort_uses_numeric_units_and_download_format():
     assert parse_size("506.0 MB") < parse_size("1.4 GB / 3.8 GB") < parse_size("3.8 GB")
     assert sort_value("size", "900.0 MB") < sort_value("size", "1.1 GB")
+
+
+def test_sort_tree_marks_only_active_column_and_resets_to_top():
+    tree = _FakeTree({"size": ["2 GB", "100 MB"], "name": ["Zulu", "Alfa"]})
+    state = {"column": None, "reverse": False}
+    headings = {"size": "Size", "name": "Language"}
+
+    _sort_tree(tree, "size", False, state=state, headings=headings)
+
+    assert tree.rows == ["row1", "row0"]
+    assert tree.heading("size", "text") == "↑ Size"
+    assert tree.heading("name", "text") == "Language"
+    assert tree.top == 0
+    tree.heading("size", "command")()
+    assert state == {"column": "size", "reverse": True}
+    assert tree.heading("size", "text") == "↓ Size"
+    assert tree.rows == ["row0", "row1"]
+
+
+def test_sorting_action_prioritizes_queued_rows_in_fifo_order():
+    tree = _FakeTree({"action": ["En cola - Cancelar", "En cola - Cancelar", "Descargar"]})
+    state = {"column": None, "reverse": False}
+
+    _sort_tree(
+        tree, "action", False, state=state, headings={"action": "Estado / acción"},
+        priorities={"row0": (0, 1), "row1": (0, 0)},
+    )
+
+    assert tree.rows == ["row1", "row0", "row2"]
+
+
+def test_progress_actions_and_sizes_include_percentage_and_exact_total():
+    progress = DownloadEvent(
+        "es:nopic", "progress", DownloadProgress(27, 100, 1),
+    )
+    assert format_progress_action(progress, "Ver") == "27% - Ver"
+    assert format_transfer_size(int(6.5 * 1024**3), int(12.4 * 1024**3)) == "6.5 GB / 12.4 GB"
+
+
+class _FakeTree:
+    def __init__(self, columns):
+        self.columns = tuple(columns)
+        self.values = columns
+        self.rows = [f"row{i}" for i in range(len(next(iter(columns.values()))))]
+        self.headings = {column: {} for column in columns}
+        self.top = None
+
+    def __getitem__(self, key):
+        assert key == "columns"
+        return self.columns
+
+    def get_children(self, _parent):
+        return tuple(self.rows)
+
+    def set(self, item, column):
+        return self.values[column][int(item.removeprefix("row"))]
+
+    def move(self, item, _parent, index):
+        self.rows.remove(item)
+        self.rows.insert(index, item)
+
+    def heading(self, column, option=None, **kwargs):
+        self.headings[column].update(kwargs)
+        if option is not None:
+            return self.headings[column].get(option)
+        return self.headings[column]
+
+    def yview_moveto(self, fraction):
+        self.top = fraction
 
 
 def test_download_filter_accepts_all_or_one_variant(tmp_path):

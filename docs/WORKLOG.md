@@ -1,5 +1,51 @@
 # Resumen de trabajo
 
+## 20 de diciembre de 2026 — Acciones y progreso en las listas
+
+- El catálogo muestra las acciones junto al estado: Descargar, En cola - Cancelar, porcentaje - Ver,
+  Descargada - Ver e Incompleta - Ver. Cancelar desde la cola no pide confirmación; Ver abre el
+  parcial activo en Descargadas.
+- Descargadas presenta el avance en porcentaje - Cancelar y el tamaño descargado frente al total
+  conocido. Cancelar desde esa fila limpia el parcial y actualiza la lista.
+- Al ordenar por Estado/acción, las tareas en espera conservan el orden FIFO. Las flechas de orden
+  aparecen antes del título (`↑ Tamaño`, `↓ Tamaño`).
+- Pruebas focalizadas de catálogo, progreso y biblioteca: `28 passed`.
+
+## 20 de diciembre de 2026 — Borrado seguro desde Descargadas
+
+- El botón Eliminar descargas se habilita con selección múltiple y pide confirmación con idioma,
+  variante y ruta. Vuelve a validar cada elemento al confirmar para rechazar rutas fuera de la
+  ubicación elegida, enlaces simbólicos y entradas que hayan cambiado.
+- En carpetas estándar elimina el ZIM validado y `manifest.json`; elimina la carpeta de la edición
+  solo si queda vacía y nunca si es la ubicación seleccionada. Para parciales elimina solo el `.part`.
+  Los ZIM sueltos eliminan solo el archivo y conservan siempre su carpeta contenedora.
+- La biblioteca muestra ZIM sueltos reconocibles para que puedan abrirse y eliminarse. Pruebas
+  cubren selección, raíz preservada, archivos ajenos, parcial, ZIM suelto y rutas fuera de la raíz.
+
+## 20 de diciembre de 2026 — Indicadores de orden y propuesta de borrado
+
+- Las tablas de Wikipedias y Descargadas muestran `↑` o `↓` en el encabezado ordenado; los demás
+  encabezados quedan sin flecha. Al ordenar o volver a renderizar/actualizar una lista, la vista
+  regresa al primer elemento y conserva el criterio de orden.
+- Se documentó una propuesta conservadora de borrado: eliminar solo los archivos de la edición
+  validada y quitar su carpeta únicamente si queda vacía; para ZIM suelto, borrar solo el archivo.
+  La decisión queda pendiente y no se implementó el borrado.
+- Pruebas focalizadas de catálogo y ordenación: `6 passed`.
+
+## 20 de diciembre de 2026 — Biblioteca recursiva y cola de descargas de la GUI
+
+- La biblioteca local busca ediciones hasta dos carpetas intermedias bajo la ruta elegida, sin
+  seguir enlaces simbólicos. Las carpetas nuevas incluyen idioma y variante (`WIKIPEDIA_ES_nopic`,
+  `WIKIPEDIA_ES_mini`); las carpetas antiguas `WIKIPEDIA_ES` siguen siendo reconocibles.
+- La CLI crea carpetas con el sufijo de variante. La GUI conecta Descargar a una cola FIFO serial,
+  consulta tamaño exacto antes de transferir, aplica el límite de 100 GB, publica progreso y estados,
+  verifica SHA-256 cuando el servidor lo ofrece y escribe `manifest.json` al completar. Cancelar
+  tareas activas/en cola o cerrar la ventana limpia el parcial; al cerrar se espera la limpieza.
+- Pruebas nuevas cubren búsqueda anidada, compatibilidad del nombre anterior, orden serial,
+  cancelaciones, descarte de cola y escritura de manifiesto. Suite completa: `127 passed`;
+  `download-wikipedia doctor` y `git diff --check` pasaron. `pytest` usó el espejo HTTP local y no
+  hizo peticiones a Internet.
+
 ## 19 de diciembre de 2026 — Ajustes de controles y documentación de 0.2
 
 - En Wikipedias, `All` ahora aparece primero y queda seleccionado al iniciar. El botón Actualizar lista
