@@ -15,6 +15,7 @@ los ZIM de Wikipedia se ha probado solo con un ZIM sintético.
 """
 from __future__ import annotations
 
+import gc
 import html
 import json
 import platform
@@ -63,11 +64,19 @@ class ZimContent:
 
     def __init__(self, zim_path: Path):
         try:
-            from libzim.reader import Archive
-        except ImportError as e:  # pragma: no cover
-            raise RuntimeError("Falta libzim (pip install libzim; requiere Python >= 3.11).") from e
+            # libzim es una extensión Cython que crea reader/search/suggestion
+            # al inicializarse. El acceso desde el módulo raíz también funciona
+            # dentro del ejecutable congelado por PyInstaller.
+            import libzim
+
+            Archive = libzim.reader.Archive
+        except (ImportError, AttributeError) as e:  # pragma: no cover
+            raise RuntimeError(
+                f"No se pudo cargar libzim ({e}). En una instalación Python, comprueba `pip install libzim`."
+            ) from e
         self.zim_path = Path(zim_path)
         self.archive = Archive(str(zim_path))
+
 
     def metadata(self, key: str, default: str = "") -> str:
         try:
@@ -121,7 +130,9 @@ class ZimContent:
     def suggest_page(self, query: str, offset: int, limit: int) -> tuple[list[tuple[str, str]], bool]:
         if not query.strip():
             return [], False
-        from libzim.suggestion import SuggestionSearcher
+        import libzim
+
+        SuggestionSearcher = libzim.suggestion.SuggestionSearcher
 
         result = SuggestionSearcher(self.archive).suggest(query)
         paths = [getattr(r, "path", r) for r in result.get_results(offset, limit)]
@@ -134,7 +145,10 @@ class ZimContent:
     def fulltext_page(self, query: str, offset: int, limit: int) -> tuple[list[tuple[str, str]], bool]:
         if not query.strip() or not self.archive.has_fulltext_index:
             return [], False
-        from libzim.search import Query, Searcher
+        import libzim
+
+        Query = libzim.search.Query
+        Searcher = libzim.search.Searcher
 
         search = Searcher(self.archive).search(Query().set_query(query))
         paths = [getattr(r, "path", r) for r in search.get_results(offset, limit)]
@@ -271,6 +285,23 @@ infoButton.addEventListener('click',()=>{infoPop.hidden=!infoPop.hidden;infoButt
 document.addEventListener('click',e=>{if(!infoPop.contains(e.target)&&e.target!==infoButton){infoPop.hidden=true;infoButton.setAttribute('aria-expanded','false');}});
 fromHash();
 </script></body></html>"""
+
+
+class _ViewerHTTPServer(ThreadingHTTPServer):
+    """Servidor que drena solicitudes y libera explícitamente el archivo ZIM al cerrarse."""
+
+    daemon_threads = False
+
+    def __init__(self, address: tuple[str, int], content: ZimContent):
+        self.content: ZimContent | None = content
+        super().__init__(address, make_handler(content))
+
+    def release_content(self) -> None:
+        """Suelta el handler que conserva `libzim.Archive` después de cerrar el socket."""
+        self.RequestHandlerClass = BaseHTTPRequestHandler
+        self.content = None
+        # libzim no expone Archive.close(); recolectar sus ciclos libera el handle Win32.
+        gc.collect()
 
 
 def make_handler(content: ZimContent | object):
@@ -419,7 +450,7 @@ def create_server(zim_path: Path, host: str = "127.0.0.1", port: int = 8080) -> 
     if zim_path.suffix.lower() != ".zim":
         raise ValueError("La versión 0.1 solo puede servir archivos ZIM.")
     content = ZimContent(zim_path)
-    return ThreadingHTTPServer((host, port), make_handler(content))
+    return _ViewerHTTPServer((host, port), content)
 
 
 def serve_forever(

@@ -10,8 +10,8 @@ navegador y descargar ediciones desde el catálogo.
 El selector de variante de **Wikipedias** muestra `All`, `nopic` y `mini`, en ese orden, y empieza en
 `All`. **Actualizar lista** está en la barra superior, a la derecha del selector. En **Descargadas**,
 la columna Variante está entre Tamaño y Descarga y el filtro ofrece las mismas opciones. **Eliminar
-descargas** está visible pero deshabilitado: su comportamiento aún no está implementado. **Actualizar
-descargas** vuelve a explorar la ruta configurada.
+descargas** se habilita con una selección válida y pide confirmación. **Actualizar descargas** vuelve
+a explorar la ruta configurada.
 
 ## Estructura del proyecto
 
@@ -23,6 +23,7 @@ descargas** vuelve a explorar la ruta configurada.
 | `src/download_wikipedia/local_viewer.py` | Arranque, reutilización y cierre de servidores locales para la GUI. |
 | `src/download_wikipedia/download_service.py` | Servicio de descarga compartido con la CLI, progreso y cancelación. |
 | `src/download_wikipedia/gui_download_queue.py` | Cola FIFO serial, cancelación, eventos y escritura del manifiesto de la GUI. |
+| `scripts/gui_entry.py` y `scripts/build_gui.py` | Entrada de GUI y builder PyInstaller de un solo archivo. |
 | `src/download_wikipedia/fetch.py` | Transporte HTTP, reintentos, reanudación CLI y SHA-256. |
 | `src/download_wikipedia/manifest.py` | Lectura y escritura del manifiesto de cada Wikipedia. |
 | `src/download_wikipedia/server.py` | Visor web local para archivos ZIM, búsquedas y recursos. |
@@ -47,7 +48,7 @@ descargas** vuelve a explorar la ruta configurada.
 ### Wikipedias
 
 - El catálogo Kiwix y los nombres localizados se cargan en un hilo de trabajo, con caché persistente
-  y refresco manual. Si no se puede cargar, se informa del error y se conservan filas de muestra.
+  y refresco manual. Si no se puede cargar, se informa del error y no se insertan filas sintéticas.
 - `All` combina las ediciones `nopic` y `mini`; puede haber dos filas para un mismo idioma.
 - El tamaño se presenta como en Descargadas y se ordena numéricamente. Las columnas son Código,
   Idioma, Tamaño, Variante, Edición y Estado/acción.
@@ -99,6 +100,8 @@ descargas** vuelve a explorar la ruta configurada.
 3. Empaquetar sin instalación de Python: un ejecutable Windows x86_64 y, si es compatible, un
    ejecutable Linux x86_64 generalista. Incluir Tcl/Tk y `libzim`, comprobar si Linux necesita builds
    por versión y revisar visualmente la ventana en todos los entornos.
+
+El procedimiento y los límites del prototipo PyInstaller están en [`BUILD-EXECUTABLE.md`](BUILD-EXECUTABLE.md).
 
 El backend `crawl` pasa a 0.3. El plan de esa versión también contempla externalizar paquetes de
 idioma, evaluar descargas en paralelo, revisar el límite fijo de 100 GB e incorporar una edición con

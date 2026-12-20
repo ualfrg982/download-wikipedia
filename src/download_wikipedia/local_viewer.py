@@ -62,10 +62,25 @@ class LocalViewerManager:
             managed = list(self._servers.values())
             self._servers.clear()
         for server, thread in managed:
-            if thread.is_alive():
-                server.shutdown()
-            server.server_close()
-            thread.join(timeout=2)
+            self._stop_server(server, thread)
+
+    def close_path(self, zim_path: Path | str) -> None:
+        """Detiene el visor de un ZIM para liberar el archivo antes de borrarlo."""
+        path = Path(zim_path).expanduser().resolve()
+        with self._lock:
+            managed = self._servers.pop(path, None)
+            if managed is not None:
+                self._stop_server(*managed)
+
+    @staticmethod
+    def _stop_server(server: object, thread: threading.Thread) -> None:
+        if thread.is_alive():
+            server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+        release_content = getattr(server, "release_content", None)
+        if release_content is not None:
+            release_content()
 
 
 def _wait_for_port(port: int, timeout: float = 3.0) -> bool:

@@ -129,6 +129,8 @@ tests/                   pruebas, espejo HTTP local y ZIM sintético
 docs/                    diseño, hoja de ruta, interfaz, historial y notas de versión
 Releases/Release 0.1/   archivos preparados para la publicación manual
 scripts/setup.sh        instalación del entorno de desarrollo
+scripts/build_gui.py    creación del ejecutable de escritorio de un solo archivo
+docs/BUILD-EXECUTABLE.md instrucciones y límites del empaquetado
 ```
 
 ## Tests

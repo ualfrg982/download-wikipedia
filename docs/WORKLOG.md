@@ -1,5 +1,78 @@
 # Resumen de trabajo
 
+## 20 de diciembre de 2026 — Cierre de la GUI y matriz de validación 0.2
+
+- Se quitó el registro duplicado de `WM_DELETE_WINDOW` y el cierre termina explícitamente el
+  `mainloop` después de esperar a la cola y cerrar el visor.
+- La protección de instancia única se movió a `gui.main()`, para cubrir tanto el `.exe` como el
+  comando `download-wikipedia-gui`. Una segunda ejecución ahora enfoca la ventana existente sin
+  crear un diálogo modal adicional.
+- La prueba en Windows arrancó dos veces la última build, confirmó una única ventana Tk y le envió
+  WM_CLOSE. Tras cerrar, no quedó ninguna ventana de la aplicación.
+- La build Windows 10 y Debian 13/WSL quedan validadas por la persona usuaria. Pendientes: Windows 11
+  y Linux Ubuntu 22.04/24.04, Debian 12/13; concretar el mínimo Linux antes de publicar.
+
+## 20 de diciembre de 2026 — Metadatos, DPI y borrado en Windows
+
+- El builder de Windows ahora incluye en las propiedades del `.exe` el editor `ualfrg982`, el
+  nombre, la versión y el enlace al repositorio. Estos datos no sustituyen una firma Authenticode;
+  SmartScreen aún puede mostrar avisos mientras el archivo no tenga reputación.
+- Se añadió conciencia de DPI del sistema al manifiesto de Windows para evitar que Windows escale la
+  ventana como bitmap en pantallas con escala distinta de 100 %.
+- Al borrar un ZIM, la GUI cierra primero el servidor local de ese archivo para liberar el `Archive`
+  de `libzim`; el gestor permite volver a abrirlo después. Las pruebas pasan: `143 passed`.
+- Se reconstruyó el `.exe` Windows de 28 MB y se verificaron sus metadatos de versión y editor. Falta
+  probar esta nueva build para confirmar el texto y el borrado en Windows.
+
+## 20 de diciembre de 2026 — Liberación completa del ZIM al cerrar el visor
+
+- La primera corrección no bastó: el `ThreadingHTTPServer` usaba hilos daemon y no esperaba a que
+  acabaran las solicitudes antes de soltar el servidor. Ahora el servidor del visor drena los hilos
+  activos al cerrarse, elimina la referencia de la clase handler y fuerza la recolección de ciclos
+  que conservan `libzim.Archive`.
+- Se reconstruyó `dist/download-wikipedia.exe` en Windows 10 x64 con metadatos, manifiesto DPI y este
+  cierre. La suite pasa de nuevo: `143 passed`; `doctor` y `git diff --check` también pasan.
+- Restart Manager identificó además un segundo proceso `download-wikipedia.exe` (PID 9436) como
+  propietario del handle en la ruta reportada. Se añadió un mutex de instancia única para Windows;
+  una segunda apertura ahora muestra un aviso y termina sin mantener archivos abiertos.
+- Se regeneró el `.exe` con esa protección. Para validar el borrado, hay que cerrar todas las
+  instancias anteriores y abrir una sola vez esta build nueva.
+
+## 20 de diciembre de 2026 — Integración del logo
+
+- Se incorporaron `logo/dw-logo.svg` como original editable y `logo/dw-logo.png` como recurso de
+  ventana. El builder genera un ICO multirresolución a partir del PNG para el ejecutable Windows y
+  el icono de la ventana.
+- Se detectó que `iconbitmap(default=...)` no asignaba el ICO directamente a la ventana raíz. Ahora
+  se aplica al icono de la raíz y al valor predeterminado para otras ventanas. El ejecutable de
+  Temp y el del repositorio se compararon por SHA-256 y son idénticos.
+- Se identificó que el handle seguía vivo por ciclos de referencias que contienen `libzim.Archive`;
+  el wrapper no ofrece `Archive.close()`. El cierre ahora fuerza su recolección. Una prueba nativa de
+  Windows con un ZIM sintético abrió el visor, lo cerró y borró el archivo en la misma ejecución.
+- La build Windows se limita a una instancia para impedir que otra ventana retenga un ZIM durante el
+  borrado. Falta comprobar el flujo completo desde la GUI con la build más reciente.
+
+## 20 de diciembre de 2026 — Primer ejecutable nativo de Windows
+
+- Se construyó `dist/download-wikipedia.exe` en Windows 10 x64 con Python 3.14.7 y PyInstaller
+  6.22.3. El archivo mide 28 MB.
+- El análisis del archivo confirma Tcl/Tk, `libzim.pyd`, `zim-9.dll`, las DLL ICU y `uuid`; la rueda
+  de `libzim` 4.1.0 disponible para Windows x64 se instaló correctamente.
+- Falta ejecutar la ventana y abrir un ZIM en Windows 10/11. El build está listo en la carpeta
+  ignorada `dist/` del repositorio.
+
+## 20 de diciembre de 2026 — Primer ejecutable PyInstaller
+
+- Se añadió la dependencia opcional PyInstaller 6.22.3, una entrada para la GUI y un builder de un
+  solo archivo que recoge Tkinter y el módulo nativo `libzim`.
+- En Debian 13/WSL x86_64 se generó `dist/download-wikipedia` (24 MB). La inspección del archivo
+  confirma que incluye `libtcl8.6.so`, `libtk8.6.so`, los datos Tcl/Tk y `libzim.abi3.so` junto con
+  `libzim.so.9`. La prueba manual confirmó que la ventana abre, los enlaces funcionan y el visor
+  abre correctamente un ZIM.
+- La propuesta para iniciar compatibilidad Linux es construir en Ubuntu 22.04 y probar Ubuntu
+  22.04/24.04 y Debian 12/13. La versión mínima queda pendiente de confirmación; PyInstaller requiere
+  construir en la versión Linux más antigua objetivo porque no empaqueta `glibc`.
+
 ## 20 de diciembre de 2026 — Enlaces en WSL y destinos de distribución
 
 - Los enlaces de Intro usan el mismo abridor del visor, que llama a `explorer.exe` en WSL y al
@@ -430,3 +503,13 @@ de [`ROADMAP.md`](ROADMAP.md).
   el árbol para retomarla después de validar contenido real.
 - README, notas de versión y hoja de ruta actualizados. La validación real de crawl pasa a las tareas
   de 0.2; las pruebas mantienen cubierto el código interno ya desarrollado.
+## 20 de diciembre de 2026 — Carga de libzim en el ejecutable
+
+- Tras la prueba manual en WSL, el visor informaba que faltaba `libzim` al abrir un ZIM.
+- Se cambió el acceso al API para inicializar primero la extensión `libzim` y luego obtener
+  `reader`, `search` y `suggestion` desde el módulo raíz. PyInstaller no reconoce esos módulos
+  dinámicos como imports independientes.
+- Se reconstruyó `dist/download-wikipedia` en Debian 13/WSL; la prueba con un ZIM real confirmó la
+  carga correcta del visor. Si vuelve a fallar otra dependencia, el mensaje incluye el detalle.
+- PyInstaller tampoco detectaba la dependencia dinámica `uuid`; se añadió como import explícito. La
+  prueba manual confirmó después que el visor ya abre correctamente el ZIM en WSL.

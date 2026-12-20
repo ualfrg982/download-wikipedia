@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import queue
 import re
+import sys
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -25,6 +26,60 @@ from .sources.zim import FLAVORS
 
 REPOSITORY_URL = "https://github.com/ualfrg982/download-wikipedia"
 LICENSE_URL = f"{REPOSITORY_URL}/blob/main/LICENSE"
+
+
+def _set_window_icon(root: tk.Tk) -> None:
+    """Aplica el PNG multiplataforma y el ICO nativo de Windows si están disponibles."""
+    if getattr(sys, "frozen", False):
+        asset_root = Path(sys._MEIPASS)
+    else:
+        asset_root = Path(__file__).resolve().parents[2]
+    logo_dir = asset_root / "logo"
+    png_path = logo_dir / "dw-logo.png"
+    if png_path.is_file():
+        try:
+            root._download_wikipedia_icon = tk.PhotoImage(file=str(png_path))
+            root.iconphoto(True, root._download_wikipedia_icon)
+        except tk.TclError:
+            pass
+
+
+def _acquire_windows_instance() -> tuple[bool, tuple[Any, int] | None]:
+    """Impide crear una segunda ventana en Windows desde cualquier punto de entrada."""
+    if sys.platform != "win32":
+        return True, None
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+    user32.MessageBoxW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
+    user32.MessageBoxW.restype = ctypes.c_int
+    mutex = kernel32.CreateMutexW(None, False, "Local\\ualfrg982.download-wikipedia")
+    if not mutex:
+        user32.MessageBoxW(None, "No se pudo iniciar la aplicación.", "Download Wikipedia", 0x10)
+        return False, None
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        window = user32.FindWindowW(None, "download-wikipedia")
+        if window:
+            user32.ShowWindow(window, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(window)
+        kernel32.CloseHandle(ctypes.c_void_p(mutex))
+        return False, None
+    return True, (kernel32, mutex)
+    ico_path = logo_dir / "dw-logo.ico"
+    if sys.platform == "win32" and ico_path.is_file():
+        try:
+            root.iconbitmap(str(ico_path))
+            root.iconbitmap(default=str(ico_path))
+        except tk.TclError:
+            pass
 
 
 def open_default_browser_tab(url: str) -> bool:
@@ -306,6 +361,7 @@ class DesktopApp:
 
     def __init__(self, root: tk.Tk, settings_path: Path | str | None = None):
         self.root = root
+        _set_window_icon(root)
         self.settings_path = settings_path
         self.config = load_config(settings_path)
         self.language_var = tk.StringVar(master=root, value=self.config.ui_language)
@@ -335,7 +391,6 @@ class DesktopApp:
             "downloads": {"column": None, "reverse": False},
         }
         self._build()
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._refresh_downloaded()
         self._start_catalog_load()
@@ -671,6 +726,8 @@ class DesktopApp:
         errors: list[str] = []
         for entry in selected:
             try:
+                if entry.zim_path is not None:
+                    self.viewer_manager.close_path(entry.zim_path)
                 delete_download(entry, self.folder_var.get())
             except (OSError, ValueError) as error:
                 errors.append(f"{entry.lang.upper()} / {entry.flavor}: {error}")
@@ -958,13 +1015,22 @@ class DesktopApp:
             self.root.after(100, self._wait_for_download_shutdown)
             return
         self.viewer_manager.close()
+        self.root.quit()
         self.root.destroy()
 
 
 def main() -> None:
-    root = tk.Tk()
-    DesktopApp(root)
-    root.mainloop()
+    allowed, windows_instance = _acquire_windows_instance()
+    if not allowed:
+        return
+    try:
+        root = tk.Tk()
+        DesktopApp(root)
+        root.mainloop()
+    finally:
+        if windows_instance is not None:
+            kernel32, mutex = windows_instance
+            kernel32.CloseHandle(mutex)
 
 
 if __name__ == "__main__":

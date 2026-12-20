@@ -11,6 +11,7 @@ class FakeServer:
         self.server_address = ("127.0.0.1", 49152)
         self.stopped = threading.Event()
         self.closed = False
+        self.content_released = False
 
     def serve_forever(self):
         self.stopped.wait()
@@ -20,6 +21,9 @@ class FakeServer:
 
     def server_close(self):
         self.closed = True
+
+    def release_content(self):
+        self.content_released = True
 
 
 def test_viewer_manager_starts_reuses_and_closes_server(tmp_path):
@@ -58,6 +62,31 @@ def test_viewer_manager_reports_missing_zim(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="ZIM válido"):
         manager.open(tmp_path / "missing.zim")
+
+
+def test_viewer_manager_closes_one_zim_before_deletion_and_can_reopen(tmp_path):
+    zim = tmp_path / "wikipedia_es_all_mini_2026-10.zim"
+    zim.write_bytes(b"not parsed by this service test")
+    servers = []
+
+    def factory(path, host, port):
+        server = FakeServer()
+        servers.append(server)
+        return server
+
+    manager = LocalViewerManager(
+        server_factory=factory,
+        browser_opener=lambda _: True,
+        readiness_check=lambda _: True,
+    )
+    manager.open(zim)
+    manager.close_path(zim)
+
+    assert servers[0].closed
+    assert servers[0].content_released
+    manager.open(zim)
+    assert len(servers) == 2
+    manager.close()
 
 
 def test_viewer_manager_opens_real_local_server(test_zim):
