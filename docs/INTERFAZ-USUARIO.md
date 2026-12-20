@@ -52,8 +52,10 @@ descargas** vuelve a explorar la ruta configurada.
 - El tamaño se presenta como en Descargadas y se ordena numéricamente. Las columnas son Código,
   Idioma, Tamaño, Variante, Edición y Estado/acción.
 - Descargar añade una tarea a la cola FIFO. Se muestran `Descargar`, `En cola - Cancelar` o
-  `27% - Ver`; al ordenar por Estado/acción, las tareas en espera conservan el orden FIFO. El mismo
-  control cancela las tareas en cola o abre su parcial en Descargadas mientras están activas.
+  `27% - Ver`; al ordenar ascendentemente Estado/acción aparecen primero las descargas completas,
+  luego la activa y después la cola en orden FIFO. El mismo control cancela las tareas en cola o abre
+  su parcial en Descargadas mientras están activas.
+  `Descargada - Ver` lleva a la edición en Descargadas; el visor se abre desde esa pestaña.
 
 ### Descargadas
 
@@ -64,6 +66,10 @@ descargas** vuelve a explorar la ruta configurada.
   detectan parciales y ZIM sueltos con nombres reconocibles; los parciales no se reanudan desde la GUI.
 - El parcial activo muestra porcentaje y acción Cancelar. El tamaño presenta los bytes descargados y
   el total conocido, por ejemplo `6.5 GB / 12.4 GB`; cancelar elimina el parcial sin confirmación.
+- Las acciones aparecen entre corchetes y el puntero cambia al pasar sobre ellas. La fila seleccionada
+  se conserva mientras se actualiza el progreso.
+- El catálogo y la biblioteca muestran solo datos reales; si el catálogo no está disponible, se
+  informa del error sin insertar filas de muestra.
 - Las columnas son Código, Idioma, Tamaño, Variante, Descarga y Estado/acción. El filtro por variante
   vuelve a mostrar `All`, `nopic` y `mini`; el tamaño y las fechas se pueden ordenar.
 - Abrir inicia el servidor local en un puerto libre y abre la portada en el navegador. El servidor
@@ -87,21 +93,26 @@ descargas** vuelve a explorar la ruta configurada.
 
 ## Pendiente para completar la versión 0.2
 
-1. Confirmar las arquitecturas/versiones de Windows y Linux; comprobar Tkinter y `libzim` en ambos.
-2. Empaquetar y validar un ejecutable autónomo por sistema operativo, incluyendo Tcl/Tk y bibliotecas
-   nativas. Revisar visualmente todas las pestañas en Linux y Windows.
-3. Decidir si se retoma `crawl`: validar una descarga pequeña real, reanudación y servicio desde
-   SQLite antes de volver a exponerlo.
+1. Fijar las versiones mínimas concretas de Linux que se probarán dentro del objetivo Debian/Ubuntu
+   moderno x86_64 y confirmar compatibilidad con sus distribuciones derivadas.
+2. Verificar Tkinter y `libzim` de forma nativa en Windows 10/11 x86_64 y en la matriz Linux acordada.
+3. Empaquetar sin instalación de Python: un ejecutable Windows x86_64 y, si es compatible, un
+   ejecutable Linux x86_64 generalista. Incluir Tcl/Tk y `libzim`, comprobar si Linux necesita builds
+   por versión y revisar visualmente la ventana en todos los entornos.
+
+El backend `crawl` pasa a 0.3. El plan de esa versión también contempla externalizar paquetes de
+idioma, evaluar descargas en paralelo, revisar el límite fijo de 100 GB e incorporar una edición con
+imágenes.
 
 ## Regla de borrado implementada
 
 La operación actúa sobre la edición seleccionada y nunca borra recursivamente una carpeta.
-Para una edición con manifiesto válido, se borrarían únicamente el ZIM que el manifiesto referencia
-y `manifest.json`; después se intentaría borrar la carpeta solo si quedó vacía. Si contiene otros
-archivos, se conserva. Para un parcial seleccionado se borraría solo ese `.part`, aplicando la misma
-regla de carpeta vacía. Si se permite seleccionar un ZIM suelto, se borraría únicamente ese archivo
-y nunca su carpeta contenedora. La confirmación muestra idioma, variante y ruta. La ubicación
-seleccionada se conserva incluso si queda vacía.
+Para una edición con manifiesto válido, se borran únicamente el ZIM que el manifiesto referencia y
+`manifest.json`; después se intenta borrar la carpeta solo si quedó vacía. Si contiene otros archivos,
+se conserva. Para un parcial seleccionado se borra solo ese `.part`, aplicando la misma regla de
+carpeta vacía. Para un ZIM suelto se elimina únicamente ese archivo, nunca su carpeta contenedora.
+La confirmación muestra idioma, variante y ruta. La ubicación seleccionada se conserva incluso si
+queda vacía.
 
 La matriz de checks vigente está en [ROADMAP.md](ROADMAP.md); los cambios y resultados de ejecución se
 registran en [WORKLOG.md](WORKLOG.md).

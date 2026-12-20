@@ -121,11 +121,18 @@ class SerialDownloadQueue:
     def _run_download(job: DownloadJob, cancel: threading.Event, emit: Callable[[DownloadEvent], None]) -> None:
         folder = job.destination / output_name(job.release.lang, job.release.flavor)
         folder.mkdir(parents=True, exist_ok=True)
-        result = download_release(
-            job.release, folder, job.expected_size, max_size_gb=job.max_size_gb,
-            on_progress=lambda progress: emit(DownloadEvent(job.job_id, "progress", progress)),
-            cancel_event=cancel,
-        )
+        try:
+            result = download_release(
+                job.release, folder, job.expected_size, max_size_gb=job.max_size_gb,
+                on_progress=lambda progress: emit(DownloadEvent(job.job_id, "progress", progress)),
+                cancel_event=cancel,
+            )
+        except fetch.DownloadCancelled:
+            try:
+                folder.rmdir()
+            except OSError:
+                pass  # Solo desaparece si quedó vacía.
+            raise
         write_manifest(folder, Manifest(
             lang=job.release.lang, flavor=job.release.flavor, zim_file=result.path.name,
             source_url=job.release.url, release_date=job.release.date,

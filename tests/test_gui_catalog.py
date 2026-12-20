@@ -2,12 +2,15 @@ from datetime import datetime, timezone
 
 from download_wikipedia.gui import (
     catalog_rows,
+    catalog_action_priority,
     combine_catalogs,
     filter_downloads,
     format_download_date,
     format_size,
     format_transfer_size,
     format_progress_action,
+    action_button_label,
+    download_selection_key,
     parse_size,
     sort_value,
     _sort_tree,
@@ -77,12 +80,38 @@ def test_sorting_action_prioritizes_queued_rows_in_fifo_order():
     assert tree.rows == ["row1", "row0", "row2"]
 
 
+def test_catalog_action_priority_places_completed_active_and_fifo_queue_in_order():
+    downloaded = catalog_action_priority(None, "downloaded")
+    active = catalog_action_priority("progress", None)
+    first_queued = catalog_action_priority("queued", None, 0)
+    next_queued = catalog_action_priority("queued", None, 1)
+    available = catalog_action_priority(None, None)
+
+    assert downloaded < active < first_queued < next_queued < available
+
+
 def test_progress_actions_and_sizes_include_percentage_and_exact_total():
     progress = DownloadEvent(
         "es:nopic", "progress", DownloadProgress(27, 100, 1),
     )
     assert format_progress_action(progress, "Ver") == "27% - Ver"
     assert format_transfer_size(int(6.5 * 1024**3), int(12.4 * 1024**3)) == "6.5 GB / 12.4 GB"
+
+
+def test_action_labels_are_visually_button_like():
+    assert action_button_label("Descargar") == "[ Descargar ]"
+
+
+def test_download_selection_key_survives_partial_status_change(tmp_path):
+    partial = LocalDownload(
+        "es", "nopic", tmp_path, None, 100, None, "2026-10", "", "partial",
+    )
+    complete = LocalDownload(
+        "es", "nopic", tmp_path, tmp_path / "wikipedia_es_all_nopic_2026-10.zim",
+        100, 100, "2026-10", "", "downloaded",
+    )
+
+    assert download_selection_key(partial) == download_selection_key(complete)
 
 
 class _FakeTree:

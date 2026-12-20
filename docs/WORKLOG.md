@@ -1,5 +1,35 @@
 # Resumen de trabajo
 
+## 20 de diciembre de 2026 — Enlaces en WSL y destinos de distribución
+
+- Los enlaces de Intro usan el mismo abridor del visor, que llama a `explorer.exe` en WSL y al
+  navegador predeterminado en Linux/Windows nativos.
+- Se concretó el objetivo de plataforma en Windows 10/11 x86_64 y Linux x86_64 para distros modernas
+  basadas en Debian/Ubuntu. Faltan las versiones mínimas concretas y comprobar si un build Linux
+  generalista puede incluir Tcl/Tk y las bibliotecas nativas de `libzim` para todos esos entornos.
+
+## 20 de diciembre de 2026 — Limpieza de cancelación y alcance 0.3
+
+- Al cancelar una descarga activa, el servicio elimina el `.part` y la GUI retira su carpeta de
+  variante si queda vacía; la carpeta de la ubicación seleccionada se conserva.
+- Se quitaron las filas sintéticas del catálogo. La pestaña queda vacía mientras carga y muestra un
+  error claro si no hay catálogo disponible.
+- La pestaña Intro añade enlaces accesibles por ratón y teclado a GitHub y a la licencia MIT.
+- Los enlaces de Intro comparten la ruta de apertura del visor: usa `explorer.exe` en WSL para abrir
+  el navegador de Windows y el navegador predeterminado del sistema en Linux/Windows nativos.
+- Se trasladó `crawl` a 0.3 y se anotaron para esa versión los paquetes de idioma externalizados,
+  las descargas paralelas, la revisión del límite de 100 GB y una edición con imágenes.
+- La suite completa tras estos cambios pasó: `142 passed`; también pasaron `download-wikipedia doctor`
+  y `git diff --check`.
+
+## 20 de diciembre de 2026 — Navegación y selección durante el progreso
+
+- `Descargada - Ver` desde Wikipedias ahora selecciona la edición en Descargadas; el visor se abre
+  solamente desde su fila en Descargadas.
+- Los refrescos de progreso preservan selección y foco por identidad de idioma, variante, carpeta y
+  edición, incluso si una fila cambia de parcial a completa. Las acciones se distinguen con corchetes
+  y cursor de mano.
+
 ## 20 de diciembre de 2026 — Acciones y progreso en las listas
 
 - El catálogo muestra las acciones junto al estado: Descargar, En cola - Cancelar, porcentaje - Ver,

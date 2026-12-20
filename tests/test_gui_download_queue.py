@@ -4,6 +4,7 @@ import json
 
 import download_wikipedia.gui_download_queue as queue_module
 from download_wikipedia import fetch
+from download_wikipedia.fetch import DownloadCancelled
 from download_wikipedia.download_service import DownloadResult
 from download_wikipedia.gui_download_queue import DownloadJob, SerialDownloadQueue
 from download_wikipedia.sources.zim import ZimRelease
@@ -96,3 +97,28 @@ def test_download_runner_writes_variant_folder_and_manifest(tmp_path, monkeypatc
 
     manifest = json.loads((downloaded.parent / "manifest.json").read_text())
     assert (manifest["lang"], manifest["flavor"], manifest["size_bytes"]) == ("es", "mini", 3)
+
+
+def test_cancelled_download_removes_partial_and_empty_edition_folder(tmp_path, monkeypatch):
+    release = ZimRelease("wikipedia_es_all_mini_2026-10.zim", "https://example.test/a.zim",
+                         "2026-10", "mini", "es")
+    folder = tmp_path / "WIKIPEDIA_ES_mini"
+    folder.mkdir()
+    part = folder / (release.filename + ".part")
+    part.write_bytes(b"partial")
+    job = DownloadJob("es:mini", release, tmp_path, None, 100)
+
+    def cancel(*args, **kwargs):
+        part.unlink()
+        raise DownloadCancelled("cancelled")
+
+    monkeypatch.setattr(queue_module, "download_release", cancel)
+    try:
+        queue_module.SerialDownloadQueue._run_download(job, threading.Event(), lambda _event: None)
+    except DownloadCancelled:
+        pass
+    else:
+        raise AssertionError("la cancelación no se propagó")
+
+    assert not part.exists()
+    assert not folder.exists()

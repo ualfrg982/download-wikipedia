@@ -48,7 +48,7 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
 - [x] Botón de información con la fecha de la copia y botón para abrir la página actual en Wikipedia.
       El ZIM no conserva la fecha individual de revisión; el visor lo aclara y muestra la fecha del archivo.
 
-## Fase 4 — Modo `crawl` (aplazado a 0.2)
+## Fase 4 — Modo `crawl` (aplazado a 0.3)
 
 - [x] Enumerar títulos con `list=allpages` (paginando con `continue`).
       `sources/crawl.py` ya expone un iterador reanudable por cursor, con límite de lote y un
@@ -63,9 +63,9 @@ Estado de las comprobaciones y resumen de trabajo: [`WORKLOG.md`](WORKLOG.md).
       `download --mode crawl` guarda éxitos y fallos en `crawl.sqlite3`, muestra progreso,
       reanuda pendientes/reintenta errores y se detiene ante fallos de transporte o `maxlag`.
 
-La implementación experimental queda en el árbol de trabajo para retomarla en 0.2, pero no se expone
-desde la CLI ni el visor de la release 0.1. Antes de publicarla en 0.2 habrá que validar una
-descarga pequeña real y servirla desde SQLite.
+La implementación experimental queda en el árbol de trabajo para retomarla en 0.3, pero no se expone
+desde la CLI ni el visor de la release 0.1/0.2. Antes de publicarla habrá que validar una descarga
+pequeña real y servirla desde SQLite.
 
 ## Fase 5 — Release 0.1
 
@@ -77,7 +77,7 @@ descarga pequeña real y servirla desde SQLite.
 - [x] Instalar con `pipx` desde el checkout en Debian 13/WSL2.
 - [x] Subcomando `update`: comparar `manifest.json` con la última edición disponible y descargar
       la nueva sin borrar la edición anterior; el manifiesto cambia al completar la descarga.
-- [x] Aplazar `crawl` a 0.2 y excluirlo de los comandos de descarga y del visor de 0.1.
+- [x] Aplazar `crawl` a 0.3 y excluirlo de los comandos de descarga y del visor de 0.1/0.2.
 - [x] Preparar notas de versión 0.1.0: [`RELEASE-NOTES-0.1.0.md`](RELEASE-NOTES-0.1.0.md).
 - [x] Preparar wheel/sdist de 0.1 sin módulos de `crawl`, comprobar sus metadatos y SHA-256 en
       [`Releases/Release 0.1`](../Releases/Release%200.1/RELEASE-CONTENTS.md).
@@ -85,14 +85,18 @@ descarga pequeña real y servirla desde SQLite.
 
 ## Versión 0.2
 
-- [ ] Confirmar arquitecturas y versiones concretas de Windows/Linux objetivo para compilar los
-      ejecutables autónomos.
-- [ ] Verificar Tkinter y `libzim` en los entornos objetivo; CI actual cubre Ubuntu, no Windows.
-- [x] Confirmar ejecutable autónomo de un solo archivo por sistema operativo; Python se usará durante
-      el desarrollo y cada binario se construirá en su sistema objetivo.
+- [x] Definir como destinos Windows 10/11 x86_64 y Linux x86_64 para versiones modernas de Debian,
+      Ubuntu y distribuciones derivadas.
+- [ ] Fijar las versiones mínimas concretas de Linux que se probarán y comprobar compatibilidad con
+      la mayoría de las distribuciones Debian/Ubuntu objetivo.
+- [ ] Verificar Tkinter y `libzim` de forma nativa en Windows 10/11 y en la matriz Linux acordada; CI actual cubre Ubuntu,
+      no Windows ni las demás distribuciones objetivo.
+- [ ] Empaquetar sin requerir una instalación separada de Python: un ejecutable Windows x86_64 y,
+      si la compatibilidad lo permite, un ejecutable Linux x86_64 generalista. Incluir Tcl/Tk y las
+      bibliotecas nativas de `libzim`; verificar si los builds Linux necesitan variantes por versión.
 - [x] Confirmar una descarga activa a la vez; selecciones adicionales esperan en una cola FIFO.
-      Al cerrar/cancelar se elimina el `.part` y se descarta la cola; no habrá persistencia ni
-      pausa/reanudación explícita en 0.2.
+      Al cancelar se elimina el `.part` y la carpeta de variante si queda vacía; al cerrar se
+      descarta la cola. No habrá persistencia ni pausa/reanudación explícita en 0.2.
 - [x] Añadir parser del índice global Kiwix: selecciona la edición más reciente por idioma/variante
       y captura la etiqueta de tamaño con una sola respuesta del catálogo.
 - [x] Completar catálogo con caché persistente de 24 h, refresco manual/fallback offline y nombres
@@ -102,10 +106,10 @@ descarga pequeña real y servirla desde SQLite.
 - [x] Implementar descubrimiento de descargas completas y `.part` en la biblioteca local, validar
       manifiestos/rutas y presentar los resultados en Descargadas.
 - [x] Implementar configuración persistente en XDG (Linux) / AppData (Windows) para el idioma de
-      interfaz y carpeta de descargas; crear prototipo Tkinter con tres pestañas, localización EN/ES,
-      ordenación básica y datos sintéticos.
+      interfaz y carpeta de descargas; crear ventana Tkinter con tres pestañas, localización EN/ES y
+      ordenación básica.
 - [x] Conectar a la GUI el catálogo real y los nombres EN/ES con caché, carga en trabajador y
-      actualización manual; conservar filas de muestra si no hay catálogo disponible.
+      actualización manual; mostrar error/estado vacío si no hay catálogo, sin filas sintéticas.
 - [x] Conectar la acción Abrir de Descargadas al visor local: iniciar servidor en puerto libre,
       esperar a que responda, abrir el navegador y reutilizar el servidor por edición.
 - [x] Ordenar tamaños numéricamente, presentar sus unidades igual en ambas pestañas y ordenar las
@@ -119,15 +123,21 @@ descarga pequeña real y servirla desde SQLite.
 - [x] Conectar descargas desde el catálogo a la cola, reflejar progreso/estados y permitir cancelar;
       al cerrar, vaciar la cola y borrar el parcial activo. Cubrir cola serial, eventos, cancelación,
       limpieza y escritura de manifiesto con pruebas sin Internet.
-- [x] Mostrar acciones junto al estado, abrir parciales desde el catálogo, cancelar desde Descargadas
-      y ordenar las tareas en espera según la cola FIFO.
+- [x] Mostrar acciones junto al estado, ordenar Descargadas/completa, activa y cola FIFO, abrir
+      parciales desde el catálogo y cancelar desde Descargadas.
 - [x] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
       Wikipedia elegida y habilitar el botón marcador. La ubicación seleccionada nunca se elimina;
       un ZIM suelto tampoco elimina su carpeta. Añadir pruebas de parciales y protección de archivos ajenos.
-- [ ] Empaquetar lanzadores nativos para los sistemas acordados y validar visualmente en Linux y
-      Windows.
-- [ ] Retomar el backend `crawl` aplazado: validar una descarga pequeña real, reanudación, contenido
-      servido desde SQLite y decidir si vuelve a la CLI o se mantiene fuera de alcance.
+- [ ] Validar visualmente la ventana y el ejecutable en cada entorno acordado de Windows y Linux.
+
+## Versión 0.3 — Trabajo futuro
+
+- [ ] Completar y validar `crawl` con una descarga real pequeña, reanudación y servicio desde SQLite;
+      decidir cómo exponerlo en CLI/GUI.
+- [ ] Externalizar los paquetes de idioma de la interfaz.
+- [ ] Evaluar descargas en paralelo.
+- [ ] Revisar/eliminar el límite fijo de 100 GB.
+- [ ] Incorporar una edición o formato con imágenes y revisar su tamaño, licencias y compatibilidad.
 
 La interfaz gráfica descrita en `INTERFAZ-USUARIO.md` queda para la versión 0.2; no forma parte
 del alcance de la primera release.

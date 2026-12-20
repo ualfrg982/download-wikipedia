@@ -3,7 +3,12 @@ import json
 import pytest
 
 from download_wikipedia.config import AppConfig, config_file, load_config, save_config
-from download_wikipedia.gui import SAMPLE_WIKIPEDIAS, text_for
+from download_wikipedia.gui import (
+    LICENSE_URL,
+    REPOSITORY_URL,
+    open_default_browser_tab,
+    text_for,
+)
 
 
 def test_config_round_trip(tmp_path):
@@ -51,8 +56,19 @@ def test_config_path_uses_xdg_config_home(monkeypatch, tmp_path):
     assert config_file() == tmp_path / "config" / "download-wikipedia" / "settings.json"
 
 
-def test_prototype_has_both_locales_and_sample_tables():
+def test_gui_has_both_locales_and_project_links():
     assert text_for("en")["intro"] == "Intro"
     assert text_for("es")["intro"] == "Intro"
     assert text_for("unknown")["title"] == text_for("en")["title"]
-    assert {row[0] for row in SAMPLE_WIKIPEDIAS} >= {"en", "es", "simple"}
+    assert text_for("en")["license"] == "MIT License"
+    assert text_for("es")["license"] == "Licencia MIT"
+    assert REPOSITORY_URL == "https://github.com/ualfrg982/download-wikipedia"
+    assert LICENSE_URL.endswith("/blob/main/LICENSE")
+
+
+def test_intro_links_open_a_new_tab_in_the_default_browser(monkeypatch):
+    opened = []
+    monkeypatch.setattr("download_wikipedia.gui._open_browser", lambda url: opened.append(url) or True)
+
+    assert open_default_browser_tab(REPOSITORY_URL)
+    assert opened == [REPOSITORY_URL]

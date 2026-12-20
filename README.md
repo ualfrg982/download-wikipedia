@@ -7,8 +7,8 @@ la consulta **sin conexión** en `http://localhost` desde el navegador, con bús
 internos funcionando. Pensado para terminal de Linux o WSL.
 
 > Estado: versión 0.1 publicada; versión 0.2 en desarrollo. La GUI Tkinter consulta el catálogo,
-> descarga en cola, descubre y elimina descargas locales y abre el visor. Siguen pendientes el
-> refresco de estados tras cancelar y el empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
+> descarga en cola, descubre y elimina descargas locales y abre el visor. Sigue pendiente el
+> empaquetado para Windows/Linux. Consulta `docs/ROADMAP.md`,
 > `docs/INTERFAZ-USUARIO.md` y `docs/WORKLOG.md`.
 
 ## Guía rápida
@@ -90,7 +90,7 @@ download-wikipedia update ~/wikis/WIKIPEDIA_ES_nopic
 ```
 
 La versión 0.1 descarga y sirve archivos ZIM. El backend experimental basado en la API (`crawl`) se
-pospone a una versión futura mientras se completa su validación.
+pospone a la versión 0.3 mientras se completa su validación.
 
 La barra del visor incluye un botón de información con la fecha de la copia ZIM y otro para abrir
 el artículo actual en Wikipedia. Los ZIM no incluyen la fecha de revisión individual de cada página.
