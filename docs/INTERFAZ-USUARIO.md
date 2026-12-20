@@ -29,8 +29,8 @@ a explorar la ruta configurada.
 | `src/download_wikipedia/server.py` | Visor web local para archivos ZIM, búsquedas y recursos. |
 | `src/download_wikipedia/sources/zim.py` | Ediciones Kiwix, parser de índices Apache/HTML y descargas ZIM. |
 | `src/download_wikipedia/sources/catalog.py` | Caché del catálogo y nombres de idiomas EN/ES. |
-| `src/download_wikipedia/cli.py` | Comandos de terminal de la versión 0.1. |
-| `src/download_wikipedia/sources/crawl.py` y `sqlite_store.py` | Backend experimental aplazado; no está conectado al flujo de 0.1/GUI. |
+| `src/download_wikipedia/cli.py` | Comandos de terminal compatibles con la versión 0.1 y disponibles en 0.2. |
+| `src/download_wikipedia/sources/crawl.py` y `sqlite_store.py` | Backend experimental aplazado a 0.3; no se ofrece en la CLI ni en la GUI de 0.2. |
 | `tests/` | Suite sin Internet: espejo HTTP local, ZIM sintético y pruebas de servicios/UI sin ventana. |
 | `docs/ROADMAP.md` | Fases del proyecto y estado de las tareas de 0.2. |
 | `docs/WORKLOG.md` | Historial de decisiones, implementación y verificaciones. |
@@ -92,14 +92,13 @@ a explorar la ruta configurada.
 - Los estados internos previstos son disponible, en cola, descargando, incompleta, descargada y
   error. Una fila completa externa a la GUI requiere manifiesto y ZIM coherentes.
 
-## Pendiente para completar la versión 0.2
+## Alcance y cierre de la versión 0.2
 
-1. Fijar las versiones mínimas concretas de Linux que se probarán dentro del objetivo Debian/Ubuntu
-   moderno x86_64 y confirmar compatibilidad con sus distribuciones derivadas.
-2. Verificar Tkinter y `libzim` de forma nativa en Windows 10/11 x86_64 y en la matriz Linux acordada.
-3. Empaquetar sin instalación de Python: un ejecutable Windows x86_64 y, si es compatible, un
-   ejecutable Linux x86_64 generalista. Incluir Tcl/Tk y `libzim`, comprobar si Linux necesita builds
-   por versión y revisar visualmente la ventana en todos los entornos.
+- Plataformas objetivo: Windows 10 x86_64 y Ubuntu 22.04/24.04 x86_64. Debian 13/WSL tiene
+  validación manual previa. Debian 12 y Windows 11 quedan fuera de esta versión.
+- Se prepararon ejecutables autónomos Windows/Linux con Tcl/Tk y `libzim`, además de los paquetes
+  Python. Antes de publicar, confirmar la apertura y el flujo básico en los ejecutables finales de
+  Windows 10 y Ubuntu 22.04/24.04.
 
 El procedimiento y los límites del prototipo PyInstaller están en [`BUILD-EXECUTABLE.md`](BUILD-EXECUTABLE.md).
 

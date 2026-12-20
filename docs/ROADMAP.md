@@ -138,14 +138,13 @@ pequeña real y servirla desde SQLite.
 - [x] Implementar la acción Eliminar con selección y confirmación; borrar solo los archivos de la
       Wikipedia elegida y habilitar el botón marcador. La ubicación seleccionada nunca se elimina;
       un ZIM suelto tampoco elimina su carpeta. Añadir pruebas de parciales y protección de archivos ajenos.
-- [ ] Validar visualmente la ventana y el ejecutable final en Windows 10 y en Ubuntu 22.04/24.04.
-- [ ] Preparar la release 0.2: fijar versión, escribir notas de versión, generar builds finales por
-      plataforma, registrar SHA-256 y publicar los artefactos.
+- [ ] Confirmar la prueba final de apertura y flujo básico en Windows 10 y Ubuntu 22.04/24.04.
+- [x] Fijar `0.2.0`, preparar notas, builds por plataforma, paquetes Python, captura y SHA-256 en
+      [`Releases/Release 0.2`](../Releases/Release%200.2/RELEASE-CONTENTS.md).
+- [ ] Publicar los artefactos de la release 0.2.0.
 
-Preparación iniciada: la versión del proyecto está fijada provisionalmente en `0.2.0` y el borrador
-de notas está en [`RELEASE-NOTES-0.2.0.md`](RELEASE-NOTES-0.2.0.md). La publicación sigue bloqueada
-hasta cerrar la matriz de validación de escritorio, generar los builds finales y registrar sus
-SHA-256.
+Preparación completada: versión `0.2.0`, notas y artefactos listos. La publicación queda pendiente
+de confirmar la prueba final de los ejecutables en Windows 10 y Ubuntu 22.04/24.04.
 
 ## Versión 0.3 — Trabajo futuro
 

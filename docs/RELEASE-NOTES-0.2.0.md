@@ -1,7 +1,7 @@
 # download-wikipedia 0.2.0
 
-Versión candidata con interfaz de escritorio Tkinter para consultar el catálogo de ediciones,
-descargar Wikipedias y gestionar la biblioteca local.
+Release con interfaz de escritorio Tkinter para consultar el catálogo de ediciones, descargar
+Wikipedias y gestionar la biblioteca local.
 
 ## Novedades
 
@@ -26,8 +26,3 @@ descargar Wikipedias y gestionar la biblioteca local.
 - No se incluyen imágenes. El backend `crawl` sigue aplazado a la versión 0.3.
 - El código se distribuye bajo MIT; el contenido de Wikipedia conserva sus licencias y condiciones
   de atribución propias.
-
-## Estado de publicación
-
-Borrador de notas. Completar la sección de validación y añadir los SHA-256 cuando estén listos los
-builds finales y se hayan probado en los sistemas objetivo.
